@@ -29,7 +29,7 @@
   }
   const LOGO = '<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86" fill="none" stroke="#b8892c" stroke-width="10"/><path d="M60 128 A 52 52 0 0 1 120 50" fill="none" stroke="#13241f" stroke-width="16" stroke-linecap="round"/><circle cx="138" cy="66" r="9" fill="#b8892c"/><circle cx="150" cy="86" r="6" fill="#b8892c"/></svg>'
 
-  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
+  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, vistaCompra: lee('arzak-vista-compra') === 'pasillo' ? 'pasillo' : 'plato', avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
 
   // ---------------------------------------------------------------- the sheet's script
   async function leerHoja() {
@@ -153,8 +153,8 @@
     const grupos = [...porPlato].sort((a, b) => sitio(a[0]) - sitio(b[0]))
     return `<div class="lista"><p class="cuenta">${h} de ${xs.length} en el carro</p><div class="barra"><i style="width:${xs.length ? (h / xs.length) * 100 : 0}%"></i></div>
       <form class="anadir" data-f="anadir"><input name="cosa" placeholder="Añadir algo a la compra" autocomplete="off" enterkeyhint="done"><button type="submit">Añadir</button></form>
-      <h2>Por plato</h2>${grupos.map(([p, v]) => `<div class="grupo"><h3>${esc(p)}<small>${v.filter((y) => y.x.tachado).length} de ${v.length}</small></h3>${v.map((y) => fila(y.x, y.otros.length ? `<button class="ast" data-a="tambien" data-id="${esc(y.x.id)}" data-p="${esc(JSON.stringify(y.otros))}" aria-label="${esc(y.x.cosa)}: también para otros ${y.otros.length} platos">*</button>` : '')).join('')}</div>`).join('')}
-      <h2>Por secciones del súper</h2>${SECCIONES.map((sec) => { const v = xs.filter((x) => (SECCIONES.includes(x.seccion) ? x.seccion : 'Otros') === sec); return `<details class="seccion" data-sec="${esc(sec)}"${est.abiertas?.has(sec) ? ' open' : ''}><summary>${esc(sec)}<small>${v.filter((x) => x.tachado).length} de ${v.length}</small></summary>${v.map((x) => fila(x)).join('')}<form class="anadir" data-f="anadir" data-sec="${esc(sec)}"><input name="cosa" placeholder="Añadir en ${esc(sec.toLowerCase())}" autocomplete="off" enterkeyhint="done"><button type="submit">Añadir</button></form></details>` }).join('')}</div>`
+      <div class="vistas" role="group" aria-label="Ver la compra">${[['plato', 'Por plato'], ['pasillo', 'Por pasillo']].map(([v, t]) => `<button data-a="vistaCompra" data-v="${v}" aria-pressed="${est.vistaCompra === v}">${t}</button>`).join('')}</div>
+      ${/* One view at a time (his pick, 5 Dec: a shopping list never shows a product twice) */ est.vistaCompra === 'plato' ? grupos.map(([p, v]) => `<div class="grupo"><h3>${esc(p)}<small>${v.filter((y) => y.x.tachado).length} de ${v.length}</small></h3>${v.map((y) => fila(y.x, y.otros.length ? `<button class="ast" data-a="tambien" data-id="${esc(y.x.id)}" data-p="${esc(JSON.stringify(y.otros))}" aria-label="${esc(y.x.cosa)}: también para otros ${y.otros.length} platos">*</button>` : '')).join('')}</div>`).join('') : SECCIONES.map((sec) => { const v = xs.filter((x) => (SECCIONES.includes(x.seccion) ? x.seccion : 'Otros') === sec); return `<details class="seccion" data-sec="${esc(sec)}"${est.abiertas?.has(sec) ? ' open' : ''}><summary>${esc(sec)}<small>${v.filter((x) => x.tachado).length} de ${v.length}</small></summary>${v.map((x) => fila(x)).join('')}<form class="anadir" data-f="anadir" data-sec="${esc(sec)}"><input name="cosa" placeholder="Añadir en ${esc(sec.toLowerCase())}" autocomplete="off" enterkeyhint="done"><button type="submit">Añadir</button></form></details>` }).join('')}</div>`
   }
 
   // ---------------------------------------------------------------- the screen
@@ -260,6 +260,7 @@
     if (a === 'avisos') return activarAvisos()
     if (a === 'aprobar') { if (await enviar('aprobar')) aviso('Semana aprobada: la compra está lista'); return }
     if (a === 'tacha') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.tachado = !x.tachado; pinta(); return enviar('compra', { op: x.tachado ? 'tachar' : 'destachar', id: x.id }) }
+    if (a === 'vistaCompra') { est.vistaCompra = el.dataset.v === 'pasillo' ? 'pasillo' : 'plato'; guarda('arzak-vista-compra', est.vistaCompra); $('cuerpo') && ($('cuerpo').scrollTop = 0); return pinta() }
     if (a === 'tambien') { const x = c.find((y) => y.id === el.dataset.id); let ps = []; try { ps = JSON.parse(el.dataset.p || '[]') } catch {} est.tambien = { cosa: x ? x.cosa : '', platos: ps }; return pinta() }
     if (a === 'cierraTambien') { est.tambien = null; return pinta() }
     if (a === 'cant') { est.editCant = el.dataset.id; pinta(); const i = document.querySelector(`form[data-f="cant"][data-id="${CSS.escape(el.dataset.id)}"] input`); if (i) { i.focus(); i.select() } return }

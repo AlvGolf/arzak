@@ -142,3 +142,7 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
 .pregunta.hecha .q{text-decoration:line-through;text-decoration-color:var(--oro);color:var(--suave)}
 .pregunta .dicho{display:flex;align-items:center;gap:6px}
 .pregunta .dicho svg{width:15px;height:15px;stroke:var(--oro);flex:none}
+/* the shopping's two views, one at a time: a segmented switch like «quién eres», full width and finger-sized */
+.vistas{display:flex;gap:2px;margin:14px 0 6px;padding:3px;background:#eef2f0}
+.vistas button{flex:1;border:0;background:none;min-height:44px;font:600 13px 'Chakra Petch',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
+.vistas button[aria-pressed=true]{background:#fff;color:var(--tinta);box-shadow:0 1px 3px rgba(0,0,0,.12)}
