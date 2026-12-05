@@ -230,3 +230,12 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
   .fichas{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:8px 24px 12px}
   .recos{grid-template-columns:1fr 1fr}
 }
+/* «Subir ticket» (A1): the house's dark button with its gold inner line; the file input inside, out of sight */
+.ticket{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--tinta);background:var(--tinta);color:#fff;padding:10px 14px;min-height:58px;position:relative;margin:4px 0 6px;cursor:pointer}
+.ticket::after{content:'';position:absolute;inset:4px;border:1px solid rgba(240,205,120,.45);pointer-events:none}
+.ticket svg{width:24px;height:24px;color:#f0cd78;flex:none}
+.ticket b{display:block;font:600 13px 'Chakra Petch',sans-serif;letter-spacing:.16em;text-transform:uppercase}
+.ticket span{font-size:12.5px;color:#d6e0dc}
+.ticket input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.ticket.subiendo{opacity:.75}
+.ticket:focus-within{outline:2px solid var(--oro);outline-offset:2px}

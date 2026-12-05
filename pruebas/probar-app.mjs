@@ -326,6 +326,23 @@ try {
     await toca('[data-a="vista"][data-v="comparador"]')
     assert.match(await texto('.igual'), /se enciende con vuestros tickets/)
   })
+  // 5 Dec, «Subir ticket» (A1): a real photo through the button, made smaller, to the sheet's Drive folder.
+  await paso('subir ticket: la foto llega, reducida a JPEG, a la carpeta de tickets, con quién la subió', async () => {
+    const archivo = `${OUT}/11-platos.png`
+    const { root } = (await cdp('DOM.getDocument')).result
+    const { nodeId } = (await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '#ticket' })).result
+    await cdp('DOM.setFileInputFiles', { nodeId, files: [archivo.replace(/\//g, '\\')] })
+    for (let i = 0; i < 20 && !(H.carpetas.get('Arzak · tickets')?.archivos.length); i++) await espera(300)
+    const a = H.carpetas.get('Arzak · tickets').archivos
+    assert.equal(a.length, 1)
+    assert.equal(a[0].b.mime, 'image/jpeg', 'reducida a JPEG')
+    assert.ok(a[0].b.bytes.length > 5000 && a[0].b.bytes.length < fs.statSync(archivo).size, 'más pequeña que la foto')
+    const ev = H.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.at(-1)
+    assert.deepEqual([ev.tipo, ev.datos.por], ['ticket', 'Ana'])
+    await espera(600)
+    assert.match(await texto('.ticket'), /Subir ticket/, 'el botón vuelve a estar listo')
+    await foto('14-comparador')
+  })
   console.log('errores de la página:', errores.length ? errores : 'ninguno')
   if (errores.length) mal.push('errores de la página')
   ws.close()

@@ -27,6 +27,7 @@
     compra: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 11h10.5L20 7H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>',
     platos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>',
     comparador: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.5V5h7.5l9 9-7.5 7.5-9-9z"/><circle cx="8" cy="9" r="1.4"/></svg>',
+    camara: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg>',
     lupa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
     nino: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M9 14.5c1.6 1.6 4.4 1.6 6 0"/><circle cx="9.5" cy="10" r=".9" fill="currentColor"/><circle cx="14.5" cy="10" r=".9" fill="currentColor"/></svg>',
     reloj: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/></svg>',
@@ -34,7 +35,7 @@
   }
   const LOGO = '<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86" fill="none" stroke="#b8892c" stroke-width="10"/><path d="M60 128 A 52 52 0 0 1 120 50" fill="none" stroke="#13241f" stroke-width="16" stroke-linecap="round"/><circle cx="138" cy="66" r="9" fill="#b8892c"/><circle cx="150" cy="86" r="6" fill="#b8892c"/></svg>'
 
-  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, editando: false, orden: null, platos: null, seg: 'cat', filtros: new Set(), busca: '', plato: null, vistaCompra: lee('arzak-vista-compra') === 'pasillo' ? 'pasillo' : 'plato', avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
+  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, editando: false, orden: null, platos: null, seg: 'cat', filtros: new Set(), busca: '', plato: null, subiendo: false, vistaCompra: lee('arzak-vista-compra') === 'pasillo' ? 'pasillo' : 'plato', avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
 
   // ---------------------------------------------------------------- the sheet's script
   async function leerHoja() {
@@ -279,7 +280,40 @@
   // ---------------------------------------------------------------- El comparador (his pick, ronda 3: A1)
   // Until the first month of tickets is read there are no prices to compare: it says so and invents nothing.
   function comparadorVista() {
-    return `<div class="lista"><div class="igual">${ICO.comparador}<p><b>El comparador se enciende con vuestros tickets</b>Cuando Arzak haya leído los tickets del último mes, aquí saldrá lo gastado cada mes en Mercadona, Ahorramás y Alcampo, dos sugerencias por semana para ahorrar y la despensa con lo que toca reponer.</p></div></div>`
+    return `<div class="lista">${botonTicket()}<div class="igual">${ICO.comparador}<p><b>El comparador se enciende con vuestros tickets</b>Cuando Arzak haya leído los tickets del último mes, aquí saldrá lo gastado cada mes en Mercadona, Ahorramás y Alcampo, dos sugerencias por semana para ahorrar y la despensa con lo que toca reponer.</p></div></div>`
+  }
+  // «Subir ticket» (A1): a photo of the ticket (or its PDF) to their Drive through the sheet; the PC reads it. A photo is
+  // made smaller first (the long side to 1800 px, JPEG), so it travels fast and the text stays readable.
+  const botonTicket = () => `<label class="ticket${est.subiendo ? ' subiendo' : ''}">${ICO.camara}<span><b>${est.subiendo ? 'Subiendo el ticket…' : 'Subir ticket'}</b>${est.subiendo ? 'No cierres la app' : 'Foto al salir del súper, o el PDF'}</span><input type="file" id="ticket" accept="image/*,application/pdf"${est.subiendo ? ' disabled' : ''}></label>`
+  const aBase64 = (blob) => new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => mal(r.error); r.readAsDataURL(blob) })
+  async function achicar(file) {
+    if (!/^image\//.test(file.type) || /heic/i.test(file.type)) return file
+    try {
+      const img = await createImageBitmap(file)
+      const k = Math.min(1, 1800 / Math.max(img.width, img.height))
+      const c = document.createElement('canvas')
+      c.width = Math.round(img.width * k)
+      c.height = Math.round(img.height * k)
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+      return await new Promise((ok) => c.toBlob((b) => ok(b || file), 'image/jpeg', 0.85))
+    } catch { return file }
+  }
+  async function subirTicket(file) {
+    if (!file) return
+    if (file.size > 25 * 1024 * 1024) return aviso('Ese archivo es demasiado grande para un ticket')
+    est.subiendo = true
+    pinta()
+    try {
+      const b = await achicar(file)
+      const mime = b.type || file.type || 'image/jpeg'
+      const hoy = new Date()
+      const nombre = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')} ${est.yo || 'casa'} ${String(hoy.getHours()).padStart(2, '0')}${String(hoy.getMinutes()).padStart(2, '0')}`
+      if (await enviar('ticket', { nombre, mime, datos: await aBase64(b) })) aviso('Ticket guardado: Arzak lo leerá')
+    } catch (e) {
+      aviso(`No se ha podido subir: ${String(e.message || e).slice(0, 60)}`)
+    }
+    est.subiendo = false
+    pinta()
   }
 
   // ---------------------------------------------------------------- the screen
@@ -513,6 +547,8 @@
   })
   // Sections stay open across repaints.
   est.abiertas = new Set()
+  // «Subir ticket»: the file chosen (camera or photos on the iPhone), up to the sheet.
+  document.addEventListener('change', (e) => { if (e.target.id === 'ticket') { const f = e.target.files && e.target.files[0]; e.target.value = ''; subirTicket(f) } })
   // The search redraws only the cards, so the keyboard stays open while typing.
   document.addEventListener('input', (e) => { if (e.target.id !== 'busca') return; est.busca = e.target.value; const fs = document.querySelector('.fichas'); if (fs) fs.outerHTML = fichasHtml(platosVisibles()) })
   document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches?.('details.seccion')) d.open ? est.abiertas.add(d.dataset.sec) : est.abiertas.delete(d.dataset.sec) }, true)
