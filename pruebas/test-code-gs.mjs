@@ -84,6 +84,18 @@ check('Ana aprueba (una vez), pide un cambio y contesta: todo queda en el estado
   assert.deepEqual(a.get({ clave: 'pc-456', que: 'eventos', desde: ev[1].n }).eventos.map((e) => e.tipo), ['respuesta'])
 })
 
+// 5 Dec: Arzak redid the week with its questions in another order and her «Sí» showed under another question.
+check('rehecha la semana con las preguntas en otro orden, cada respuesta sigue con su pregunta', () => {
+  const a = cargar()
+  const S1 = { ...SEMANA, preguntas: ['¿Cenáis en casa el miércoles?', '¿Sonia cena el jueves?', '¿Qué hay en la nevera?'] }
+  a.post({ clave: 'pc-456', accion: 'semana', semana: S1, compra: COMPRA })
+  a.post({ clave: 'casa-123', accion: 'respuesta', lunes: L, i: 0, r: 'Sí' })
+  a.post({ clave: 'casa-123', accion: 'respuesta', lunes: L, i: 2, r: 'Pollo' })
+  const S2 = { ...SEMANA, preguntas: ['¿Qué se cenó el domingo?', '¿Sonia cena el jueves?', '¿Cenáis en casa el miércoles?'] }
+  a.post({ clave: 'pc-456', accion: 'semana', semana: S2, compra: COMPRA })
+  assert.deepEqual(a.get({ clave: 'casa-123' }).estado.resp, { 2: 'Sí' }, 'el Sí, con su pregunta; la de la nevera ya no está')
+})
+
 check('la compra: tachar, destachar, añadir, quitar y cambiar cantidad', () => {
   const a = cargar()
   a.post({ clave: 'pc-456', accion: 'semana', semana: SEMANA, compra: COMPRA })

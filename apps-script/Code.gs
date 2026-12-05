@@ -139,7 +139,14 @@ function actuar_(q, d) {
     const estado = misma ? leer_('estado', {}) : {};
     estado.aprobado = null;
     estado.cambios = {};
-    estado.resp = misma ? estado.resp || {} : {};
+    // Las respuestas van con su pregunta, no con su sitio en la lista (5 dic: al rehacer la semana, Arzak cambió el
+    // orden y el «Sí» de una pregunta salía debajo de otra). Se queda la de una pregunta que sigue igual, en su sitio
+    // nuevo; la de una pregunta que ya no está, se va (Arzak ya la recibió).
+    const plano = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const viejas = {};
+    if (misma) (antes.preguntas || []).forEach((p, i) => { const r = (estado.resp || {})[i]; if (r) viejas[plano(p)] = r; });
+    estado.resp = {};
+    (s.preguntas || []).forEach((p, i) => { if (viejas[plano(p)]) estado.resp[i] = viejas[plano(p)]; });
     escribir_('estado', estado);
     const v = Number(leer_('version', 0)) + 1;
     escribir_('version', v);
