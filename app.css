@@ -18,8 +18,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .act svg{width:18px;height:18px;color:var(--oro);transition:transform .7s cubic-bezier(.2,.8,.2,1)}
 .act.gira svg{transform:rotate(360deg)}
 .cuerpo{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:12px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px 10px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid var(--linea);background:#fff}
-.tab{border:0;background:none;padding:8px;min-height:50px;display:flex;flex-direction:column;align-items:center;gap:2px;font:500 12px 'Chakra Petch',sans-serif;letter-spacing:.08em;color:#879590}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 10px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid var(--linea);background:#fff}
+.tab{border:0;background:none;padding:8px 2px;min-height:50px;display:flex;flex-direction:column;align-items:center;gap:2px;font:500 11.5px 'Chakra Petch',sans-serif;letter-spacing:.03em;color:#879590}
 .tab svg{width:22px;height:22px}
 .tab[aria-pressed=true]{color:var(--tinta);background:#f3f6f4}
 .tab[aria-pressed=true] svg{color:var(--oro)}
@@ -59,7 +59,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .velo.ver{opacity:1;pointer-events:auto}
 .hoja{position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:#fff;padding:18px 18px calc(env(safe-area-inset-bottom) + 24px);transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:6;box-shadow:0 -10px 30px rgba(0,0,0,.14)}
 .hoja.ver{transform:none}
-.hoja.dia-abierto{top:calc(env(safe-area-inset-top) + 40px);overflow-y:auto}
+.hoja.dia-abierto,.hoja.plato-abierto{top:calc(env(safe-area-inset-top) + 40px);overflow-y:auto}
 .hd{display:flex;align-items:center;gap:12px;margin-bottom:6px}
 .hd svg{width:60px;height:60px;flex:none}
 .hd h2{margin:0;font:700 27px/1 'Fraunces',serif}
@@ -175,4 +175,58 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
 @media (min-width:1000px){
   .preguntas{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:0 4px}
   .preguntas .nota-extra{grid-column:1/-1}
+}
+/* Platos (ronda 3, his pick: P2 with P1's search). Cards like the days, filters that combine, the dish opened. */
+.platos .vistas{margin-top:4px}
+.vistas button b{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:4px;background:var(--oro);color:#fff;font:600 11px 'JetBrains Mono',monospace;border-radius:9px;vertical-align:1px}
+.busca{display:flex;align-items:center;gap:8px;border:1px solid var(--linea);background:#fff;padding:0 10px;min-height:46px;margin:6px 0 8px}
+.busca svg{width:18px;height:18px;color:var(--suave);flex:none}
+.busca input{border:0;padding:8px 0;outline:none;background:none}
+.busca:focus-within{border-color:var(--oro)}
+.filtros{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+.filtros::-webkit-scrollbar{display:none}
+.filtros button{flex:none;border:1px solid var(--linea);background:#fff;min-height:40px;padding:0 13px;font-size:14px;color:var(--tinta)}
+.filtros button[aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.fichas{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:6px 16px 10px}
+.ficha{position:relative;border:1px solid var(--linea);background:#fff;text-align:left;padding:11px;display:flex;flex-direction:column;gap:5px;min-height:150px}
+.ficha::before,.ficha::after{content:'';position:absolute;width:10px;height:10px;border:1.5px solid var(--oro)}
+.ficha::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+.ficha::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.ficha .ar{display:flex;justify-content:space-between;align-items:flex-start}
+.ficha svg.mini{width:40px;height:40px}
+.ficha .tipo{font:600 10px 'Chakra Petch',sans-serif;letter-spacing:.16em;text-transform:uppercase}
+.ficha .nom{font:500 15.5px/1.2 'Fraunces',serif;color:var(--tinta);overflow-wrap:anywhere}
+.ficha .mm{margin-top:auto}
+.mm{display:flex;flex-wrap:wrap;gap:4px 8px}
+.m3{display:inline-flex;align-items:center;gap:3px;font:500 10.5px 'Chakra Petch',sans-serif;letter-spacing:.06em;color:var(--suave);text-transform:uppercase}
+.m3 svg{width:12px;height:12px}
+.m3.cc{color:var(--tinta)}
+.m3.ni{color:#3f8f5f}
+.m3.tem{color:var(--azul)}
+.m3.nuevo{color:var(--oro)}
+.vacio{margin:14px 16px;color:var(--suave);font-size:14px}
+.platos .anadir{margin:4px 0 10px}
+.quitados .item{grid-template-columns:0 minmax(0,1fr) 0 auto}
+.recos{display:grid;gap:10px;margin-top:8px}
+.reco{border:1px solid var(--linea);background:#fff;padding:12px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px}
+.reco svg.mini{width:52px;height:52px}
+.reco h4{margin:0;font:600 17px/1.2 'Fraunces',serif}
+.reco .por{margin:4px 0 0;font-size:13.5px;line-height:1.4}
+.reco .de{margin:4px 0 0;font:400 10.5px 'JetBrains Mono',monospace;color:var(--suave)}
+.reco .dicho{margin:8px 0 0;font-size:12.5px;color:var(--oro)}
+.dos{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.b3{border:1px solid var(--linea);background:#fff;color:var(--tinta);min-height:42px;padding:0 14px;font:600 12px 'Chakra Petch',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.b3.si{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.plato-abierto .marca-t{margin:14px 0 6px;font:600 10.5px 'Chakra Petch',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--azul)}
+.opc{display:flex;gap:2px;padding:3px;background:#eef2f0}
+.opc button{flex:1;border:0;background:none;min-height:40px;font-size:14px;color:var(--suave)}
+.opc button[aria-pressed=true]{background:#fff;color:var(--tinta);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.chip.quitar{color:#a3402f;border-color:#efd3cd}
+.igual{margin:36px 6px;display:flex;gap:14px;align-items:flex-start;color:var(--suave)}
+.igual svg{width:30px;height:30px;color:var(--oro);flex:none}
+.igual p{margin:0;font-size:14.5px;line-height:1.5}
+.igual b{display:block;color:var(--tinta);font:600 18px 'Fraunces',serif;margin-bottom:4px}
+@media (min-width:700px){
+  .fichas{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:8px 24px 12px}
+  .recos{grid-template-columns:1fr 1fr}
 }

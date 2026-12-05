@@ -25,11 +25,16 @@
     act: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg>',
     menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="3.5"/><path d="M3 4v6M5 4v6M4 10v10M20 4c-1.5 1.5-1.5 4 0 6v10"/></svg>',
     compra: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.2 11h10.5L20 7H6.2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>',
+    platos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>',
+    comparador: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.5V5h7.5l9 9-7.5 7.5-9-9z"/><circle cx="8" cy="9" r="1.4"/></svg>',
+    lupa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
+    nino: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M9 14.5c1.6 1.6 4.4 1.6 6 0"/><circle cx="9.5" cy="10" r=".9" fill="currentColor"/><circle cx="14.5" cy="10" r=".9" fill="currentColor"/></svg>',
+    reloj: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/></svg>',
     ok: '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4L19 7"/></svg>',
   }
   const LOGO = '<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86" fill="none" stroke="#b8892c" stroke-width="10"/><path d="M60 128 A 52 52 0 0 1 120 50" fill="none" stroke="#13241f" stroke-width="16" stroke-linecap="round"/><circle cx="138" cy="66" r="9" fill="#b8892c"/><circle cx="150" cy="86" r="6" fill="#b8892c"/></svg>'
 
-  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, editando: false, orden: null, vistaCompra: lee('arzak-vista-compra') === 'pasillo' ? 'pasillo' : 'plato', avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
+  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, editando: false, orden: null, platos: null, seg: 'cat', filtros: new Set(), busca: '', plato: null, vistaCompra: lee('arzak-vista-compra') === 'pasillo' ? 'pasillo' : 'plato', avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
 
   // ---------------------------------------------------------------- the sheet's script
   async function leerHoja() {
@@ -57,6 +62,7 @@
       if (d.error === 'otra semana') { aviso('Hay una semana nueva: la he cargado.'); return leerHoja() }
       if (!d.ok) throw new Error(d.error || 'no se ha guardado')
       if (d.semana !== undefined) est.datos = d
+      if (d.platos !== undefined) est.platos = d.platos
       pinta()
       return true
     } catch (e) {
@@ -160,6 +166,80 @@
       ${/* One view at a time (his pick, 5 Dec: a shopping list never shows a product twice) */ est.vistaCompra === 'plato' ? grupos.map(([p, v]) => `<div class="grupo"><h3>${esc(p)}<small>${v.filter((y) => y.x.tachado).length} de ${v.length}</small></h3>${v.map((y) => fila(y.x, y.otros.length ? `<button class="ast" data-a="tambien" data-id="${esc(y.x.id)}" data-p="${esc(JSON.stringify(y.otros))}" aria-label="${esc(y.x.cosa)}: también para otros ${y.otros.length} platos">*</button>` : '')).join('')}</div>`).join('') : SECCIONES.map((sec) => { const v = xs.filter((x) => (SECCIONES.includes(x.seccion) ? x.seccion : 'Otros') === sec); return `<details class="seccion" data-sec="${esc(sec)}"${est.abiertas?.has(sec) ? ' open' : ''}><summary>${esc(sec)}<small>${v.filter((x) => x.tachado).length} de ${v.length}</small></summary>${v.map((x) => fila(x)).join('')}<form class="anadir" data-f="anadir" data-sec="${esc(sec)}"><input name="cosa" placeholder="Añadir en ${esc(sec.toLowerCase())}" autocomplete="off" enterkeyhint="done"><button type="submit">Añadir</button></form></details>` }).join('')}</div>`
   }
 
+  // ---------------------------------------------------------------- Platos (his pick, ronda 3: P2 + P1's search)
+  // Cards with filters that combine, «Catálogo | Para probar», a search by name or ingredient, and a tapped card opens
+  // the whole dish: ingredients, recipe and its marks (that can be changed). The catalogue is the PC's, read apart.
+  async function leerPlatos() {
+    if (!URL_HOJA || !CLAVE) return
+    try {
+      const d = await (await fetch(`${URL_HOJA}?clave=${encodeURIComponent(CLAVE)}&que=platos`, { cache: 'no-store' })).json()
+      if (d.ok) { est.platos = d.platos || { catalogo: [], probar: [] }; pinta() }
+    } catch { /* the screen keeps what it had */ }
+  }
+  const miniTipo = (tipo, k) => `<svg class="mini" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" fill="#fff" stroke="#d9e2de" stroke-width="5"/><circle cx="100" cy="100" r="66" fill="none" stroke="#eef2f0" stroke-width="4"/>${salsa(COLOR[tipo] || '#8aa0b0', '#b8892c', k)}</svg>`
+  const temporadaHoy = () => ([11, 0, 1, 2].includes(new Date().getMonth()) ? 'invierno' : [5, 6, 7, 8].includes(new Date().getMonth()) ? 'verano' : '')
+  const etiq = (p) => `<span class="mm">${p.cuando ? `<span class="m3 cc">${p.cuando === 'las dos' ? 'Comida y cena' : cap(p.cuando)}</span>` : ''}${p.ninos === true ? `<span class="m3 ni">${ICO.nino}Niños</span>` : ''}${p.minutos ? `<span class="m3">${ICO.reloj}${p.minutos} min</span>` : ''}${p.temporada && p.temporada !== 'todo el año' ? `<span class="m3 tem">${esc(p.temporada)}</span>` : ''}${p.estado === 'nuevo' ? '<span class="m3 nuevo">nuevo</span>' : ''}</span>`
+  const FILTROS = [['comida', 'Comida'], ['cena', 'Cena'], ['ninos', 'Gusta a los niños'], ['rapido', 'Rápido'], ['temporada', 'De temporada']]
+  function platosVisibles() {
+    const q = plano(est.busca), f = est.filtros, t = temporadaHoy()
+    return ((est.platos && est.platos.catalogo) || []).filter((p) => p.estado !== 'quitado').filter((p) => {
+      if (q && !plano(p.nombre).includes(q) && !((p.receta && p.receta.ingredientes) || []).some((i) => plano(i).includes(q))) return false
+      if (f.has('comida') && p.cuando === 'cena') return false
+      if (f.has('cena') && p.cuando === 'comida') return false
+      if (f.has('ninos') && p.ninos !== true) return false
+      if (f.has('rapido') && !(p.minutos && p.minutos <= 30)) return false
+      if (f.has('temporada') && t && p.temporada && p.temporada !== 'todo el año' && p.temporada !== t) return false
+      return true
+    }).sort((a, b) => (b.veces || 0) - (a.veces || 0) || a.nombre.localeCompare(b.nombre, 'es'))
+  }
+  const fichasHtml = (vs) => `<div class="fichas">${vs.map((p, i) => `<button class="ficha" data-a="plato" data-id="${esc(p.id)}"><span class="ar">${miniTipo(p.tipo, i)}<span class="tipo" style="color:${COLOR[p.tipo] || '#8aa0b0'}">${esc(p.tipo || '')}</span></span><span class="nom">${esc(p.nombre)}</span>${etiq(p)}</button>`).join('') || `<p class="vacio">${est.busca || est.filtros.size ? 'Ningún plato con eso. Quita algún filtro o cambia la búsqueda.' : 'El catálogo está vacío todavía.'}</p>`}</div>`
+  function platosVista() {
+    if (!est.platos) { leerPlatos(); return '<p class="aviso">Leyendo vuestros platos…</p>' }
+    const probar = (est.platos.probar || []).filter((r) => r.estado !== 'no')
+    const seg = `<div class="vistas" role="group" aria-label="Ver los platos"><button data-a="seg" data-v="cat" aria-pressed="${est.seg === 'cat'}">Catálogo</button><button data-a="seg" data-v="probar" aria-pressed="${est.seg === 'probar'}">Para probar${probar.length ? ` <b>${probar.length}</b>` : ''}</button></div>`
+    if (est.seg === 'probar') {
+      return `<div class="lista platos">${seg}${probar.length ? `<div class="recos">${probar.map((r, i) => `<article class="reco">${miniTipo(r.tipo, i + 3)}<div><h4>${esc(r.nombre)}</h4>${r.porque ? `<p class="por">${esc(r.porque)}</p>` : ''}<p class="de">Idea de ${esc(r.fuente || 'Arzak')}${r.cuando ? ` · ${esc(r.cuando)}` : ''}${r.minutos ? ` · ${r.minutos} min` : ''}</p>${r.estado === 'probar' ? '<p class="dicho">Pedido a Arzak: lo pone esta semana. Si os gusta, pasa al catálogo.</p>' : `<div class="dos"><button class="b3 si" data-a="probarPlato" data-id="${esc(r.id)}" data-v="probar">Probar esta semana</button><button class="b3" data-a="probarPlato" data-id="${esc(r.id)}" data-v="no">No, gracias</button></div>`}</div></article>`).join('')}</div>` : '<p class="vacio">Todavía no hay platos para probar. Arzak trae dos o tres cada viernes con el menú.</p>'}</div>`
+    }
+    const vs = platosVisibles()
+    const quitados = (est.platos.catalogo || []).filter((p) => p.estado === 'quitado')
+    return `<div class="lista platos">${seg}
+      <label class="busca">${ICO.lupa}<input id="busca" placeholder="Buscar un plato o un ingrediente" value="${esc(est.busca)}" autocomplete="off" enterkeyhint="search"></label>
+      <div class="filtros">${FILTROS.map(([k, t]) => `<button data-a="filtro" data-v="${k}" aria-pressed="${est.filtros.has(k)}">${t}</button>`).join('')}</div></div>
+      ${fichasHtml(vs)}
+      <div class="lista platos"><form class="anadir" data-f="anadirPlato"><input name="plato" placeholder="Añadir un plato que hacéis" autocomplete="off" enterkeyhint="done"><button type="submit">Añadir</button></form>
+      ${quitados.length ? `<details class="seccion quitados"><summary>Quitados del catálogo<small>${quitados.length}</small></summary>${quitados.map((p) => `<div class="item"><span></span><span class="n">${esc(p.nombre)}</span><span></span><button class="q" data-a="volverPlato" data-id="${esc(p.id)}">Volver a poner</button></div>`).join('')}</details>` : ''}</div>`
+  }
+  function fichaPlato() {
+    const p = ((est.platos && est.platos.catalogo) || []).find((x) => x.id === est.plato)
+    if (!p) return ''
+    const opc = (campo, valores, actual) => `<div class="opc">${valores.map(([v, t]) => `<button data-a="marca" data-campo="${campo}" data-v="${v}" aria-pressed="${actual === (v === 'true' ? true : v === 'false' ? false : v)}">${t}</button>`).join('')}</div>`
+    const r = p.receta || {}
+    return `<div class="hd">${miniTipo(p.tipo, 2).replace('class="mini"', '')}<div><small>${esc(p.tipo || '')} · ${p.veces ? `hecho ${p.veces} ${p.veces === 1 ? 'vez' : 'veces'}` : 'aún sin hacer con Arzak'}</small><h2>${esc(p.nombre)}</h2></div><button class="cerrar" data-a="cierraPlato" aria-label="Cerrar">×</button></div>
+      ${(r.ingredientes || []).length || (r.pasos || []).length ? `<div class="rec"><h4>Ingredientes</h4><ul>${(r.ingredientes || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul><h4>Pasos</h4><ol>${(r.pasos || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>` : '<p class="meta">Arzak completará su receta en la próxima vuelta.</p>'}
+      <p class="meta">${[p.minutos ? `${p.minutos} min` : '', p.dificultad || ''].filter(Boolean).join(' · ')}</p>
+      <h4 class="marca-t">Cuándo</h4>${opc('cuando', [['comida', 'Comida'], ['cena', 'Cena'], ['las dos', 'Las dos']], p.cuando)}
+      <h4 class="marca-t">A los niños</h4>${opc('ninos', [['true', 'Les gusta'], ['false', 'No']], p.ninos)}
+      <h4 class="marca-t">Temporada</h4>${opc('temporada', [['todo el año', 'Todo el año'], ['invierno', 'Invierno'], ['verano', 'Verano']], p.temporada)}
+      <div class="chips"><button class="chip" data-a="cierraPlato">Hecho</button><button class="chip quitar" data-a="quitarPlato" data-id="${esc(p.id)}">Quitar del catálogo</button></div>`
+  }
+  /** One change in Platos: shown at once, then to the sheet (which answers with the whole catalogue). */
+  function cambiaPlato(op, extra) {
+    const c = (est.platos && est.platos.catalogo) || [], pr = (est.platos && est.platos.probar) || []
+    const x = c.find((y) => y.id === extra.id), r = pr.find((y) => y.id === extra.id)
+    if (op === 'marcas' && x) Object.assign(x, extra.campos)
+    if (op === 'quitar' && x) x.estado = 'quitado'
+    if (op === 'volver' && x) x.estado = 'catalogo'
+    if ((op === 'probar' || op === 'no') && r) r.estado = op
+    pinta()
+    return enviar('plato', { op, ...extra })
+  }
+
+  // ---------------------------------------------------------------- El comparador (his pick, ronda 3: A1)
+  // Until the first month of tickets is read there are no prices to compare: it says so and invents nothing.
+  function comparadorVista() {
+    return `<div class="lista"><div class="igual">${ICO.comparador}<p><b>El comparador se enciende con vuestros tickets</b>Cuando Arzak haya leído los tickets del último mes, aquí saldrá lo gastado cada mes en Mercadona, Ahorramás y Alcampo, dos sugerencias por semana para ahorrar y la despensa con lo que toca reponer.</p></div></div>`
+  }
+
   // ---------------------------------------------------------------- the screen
   function portada() {
     // The app on the home screen keeps its own storage (iPhone) and has no address bar: the link is pasted here.
@@ -178,11 +258,12 @@
       <header class="cab"><div><div class="marca">${LOGO}ARZAK</div><div class="sem">${s ? esc(tituloSemana(s.lunes)) : 'Sin semana todavía'}${est.hora ? ` · al día ${est.hora}` : ''}</div>
         <div class="yo" role="group" aria-label="Quién eres">${nombres().map((n) => `<button data-a="yo" data-n="${esc(n)}" aria-pressed="${est.yo === n}">${esc(n)}</button>`).join('')}</div></div>
         <button class="act${est.gira || est.cargando ? ' gira' : ''}" data-a="act" aria-label="Actualizar">${ICO.act}<span>Actualizar</span></button></header>
-      <main class="cuerpo" id="cuerpo">${est.error ? `<p class="aviso mal">${esc(est.error)}</p>` : ''}${!s ? `<p class="aviso">${est.cargando ? 'Leyendo la semana…' : 'Arzak todavía no ha dejado ninguna semana. Llega el viernes por la tarde.'}</p>` : est.vista === 'compra' ? compra() : menu()}</main>
-      <nav class="tabs">${[['menu', 'Menú', ICO.menu], ['compra', 'Compra', ICO.compra]].map(([v, t, ic]) => `<button class="tab" data-a="vista" data-v="${v}" aria-pressed="${est.vista === v}">${ic}${t}</button>`).join('')}</nav>
-      <div class="velo${hojaK || est.hojaDia !== null || est.cambio || est.tambien ? ' ver' : ''}" data-a="${est.tambien ? 'cierraTambien' : est.cambio ? 'cambiaSeguir' : hojaK ? 'cierra' : 'cierraDia'}"></div>
+      <main class="cuerpo" id="cuerpo">${est.error ? `<p class="aviso mal">${esc(est.error)}</p>` : ''}${est.vista === 'platos' ? platosVista() : est.vista === 'comparador' ? comparadorVista() : !s ? `<p class="aviso">${est.cargando ? 'Leyendo la semana…' : 'Arzak todavía no ha dejado ninguna semana. Llega el viernes por la tarde.'}</p>` : est.vista === 'compra' ? compra() : menu()}</main>
+      <nav class="tabs">${[['menu', 'Menú', ICO.menu], ['compra', 'Compra', ICO.compra], ['platos', 'Platos', ICO.platos], ['comparador', 'Comparador', ICO.comparador]].map(([v, t, ic]) => `<button class="tab" data-a="vista" data-v="${v}" aria-pressed="${est.vista === v}">${ic}${t}</button>`).join('')}</nav>
+      <div class="velo${hojaK || est.hojaDia !== null || est.cambio || est.tambien || est.plato ? ' ver' : ''}" data-a="${est.plato ? 'cierraPlato' : est.tambien ? 'cierraTambien' : est.cambio ? 'cambiaSeguir' : hojaK ? 'cierra' : 'cierraDia'}"></div>
       <section class="hoja tambien-hoja${est.tambien ? ' ver' : ''}" role="dialog" aria-label="También para">${est.tambien ? `<b>${esc(est.tambien.cosa)}</b><div class="meta" style="margin-top:2px">También para:</div><ul>${est.tambien.platos.map((p) => `<li>${esc(p)}</li>`).join('')}</ul><div class="chips"><button class="chip" data-a="cierraTambien">Cerrar</button></div>` : ''}</section>
       <section class="hoja${est.cambio && s ? ' ver' : ''}" role="dialog" aria-label="Cambiar cenas">${est.cambio && s ? `<b>¿Pedir a Arzak estos cambios?</b><div class="meta" style="margin-top:6px">${movidas().map((m) => `${esc(cap(nombreDia(m.f)))} ${fecha(m.f).getUTCDate()}: ${esc(txt(m.cena))}`).join('<br>')}</div><p class="meta">Arzak rehace la semana con estas cenas y os avisa.</p><div class="chips"><button class="chip si" data-a="cambiaSi">Sí, pedírselo</button><button class="chip" data-a="cambiaSeguir">Seguir cambiando</button><button class="chip" data-a="cambiaNo">Descartar</button></div>` : ''}</section>
+      <section class="hoja plato-abierto${est.plato ? ' ver' : ''}" role="dialog" aria-label="El plato, con su receta">${est.plato ? fichaPlato() : ''}</section>
       <section class="hoja dia-abierto${est.hojaDia !== null && !hojaK ? ' ver' : ''}" role="dialog" aria-label="El día, con sus recetas">${est.hojaDia !== null && s ? diaAbierto(est.hojaDia) : ''}</section>
       <section class="hoja${hojaK ? ' ver' : ''}" role="dialog" aria-label="Pedir un cambio"><b>Pedir un cambio</b><div class="meta" style="margin-top:2px">${dHoja ? esc(`${cap(nombreDia(hf))}, ${hc}: ${txt(dHoja[hc])}`) : ''}</div>
         <div class="chips">${CHIPS.map((c) => `<button class="chip" data-a="chip" data-c="${esc(c)}" aria-pressed="${est.chip === c}">${esc(c)}</button>`).join('')}</div>
@@ -253,8 +334,8 @@
     const a = el.dataset.a
     const c = est.datos?.compra || []
     if (a === 'yo') { est.yo = el.dataset.n; guarda('arzak-yo', est.yo); return pinta() }
-    if (a === 'act') { est.gira = true; pinta(); setTimeout(() => { est.gira = false }, 700); return leerHoja() }
-    if (a === 'vista') { est.vista = el.dataset.v; guarda('arzak-vista', est.vista); $('cuerpo') && ($('cuerpo').scrollTop = 0); return pinta() }
+    if (a === 'act') { est.gira = true; pinta(); setTimeout(() => { est.gira = false }, 700); if (est.vista === 'platos') leerPlatos(); return leerHoja() }
+    if (a === 'vista') { est.vista = el.dataset.v; guarda('arzak-vista', est.vista); $('cuerpo') && ($('cuerpo').scrollTop = 0); if (est.vista === 'platos') leerPlatos(); return pinta() }
     if (a === 'cierraDia') { est.hojaDia = null; return pinta() }
     if (a === 'hoja') { est.hoja = el.dataset.k; est.chip = null; return pinta() }
     if (a === 'cierra') { est.hoja = null; return pinta() }
@@ -282,6 +363,15 @@
     if (a === 'avisos') return activarAvisos()
     if (a === 'aprobar') { if (await enviar('aprobar')) aviso('Semana aprobada: la compra está lista'); return }
     if (a === 'tacha') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.tachado = !x.tachado; pinta(); return enviar('compra', { op: x.tachado ? 'tachar' : 'destachar', id: x.id }) }
+    // Platos
+    if (a === 'seg') { est.seg = el.dataset.v === 'probar' ? 'probar' : 'cat'; return pinta() }
+    if (a === 'filtro') { const k = el.dataset.v; est.filtros.has(k) ? est.filtros.delete(k) : est.filtros.add(k); return pinta() }
+    if (a === 'plato') { est.plato = el.dataset.id; return pinta() }
+    if (a === 'cierraPlato') { est.plato = null; return pinta() }
+    if (a === 'marca') { const v = el.dataset.v; const campos = { [el.dataset.campo]: v === 'true' ? true : v === 'false' ? false : v }; return cambiaPlato('marcas', { id: est.plato, campos }) }
+    if (a === 'quitarPlato') { const id = el.dataset.id; est.plato = null; if (await cambiaPlato('quitar', { id })) aviso('Quitado del catálogo: Arzak no lo propondrá'); return }
+    if (a === 'volverPlato') { if (await cambiaPlato('volver', { id: el.dataset.id })) aviso('De vuelta en el catálogo'); return }
+    if (a === 'probarPlato') { const r = ((est.platos && est.platos.probar) || []).find((y) => y.id === el.dataset.id); const op = el.dataset.v === 'probar' ? 'probar' : 'no'; if (await cambiaPlato(op, { id: el.dataset.id, nombre: r ? r.nombre : '' })) aviso(op === 'probar' ? 'Pedido a Arzak: lo pone esta semana' : 'No volverá a salir'); return }
     if (a === 'vistaCompra') { est.vistaCompra = el.dataset.v === 'pasillo' ? 'pasillo' : 'plato'; guarda('arzak-vista-compra', est.vistaCompra); $('cuerpo') && ($('cuerpo').scrollTop = 0); return pinta() }
     if (a === 'tambien') { const x = c.find((y) => y.id === el.dataset.id); let ps = []; try { ps = JSON.parse(el.dataset.p || '[]') } catch {} est.tambien = { cosa: x ? x.cosa : '', platos: ps }; return pinta() }
     if (a === 'cierraTambien') { est.tambien = null; return pinta() }
@@ -324,6 +414,20 @@
     const fr = e.target.closest('form[data-f="resp"]')
     if (fr) { e.preventDefault(); const v = (fr.r.value || '').trim(); if (v) { fr.r.value = ''; const e2 = (est.datos.estado = est.datos.estado || {}); e2.resp = { ...(e2.resp || {}), [+fr.dataset.i]: v }; pinta(); enviar('respuesta', { i: +fr.dataset.i, r: v }).then((ok) => ok && aviso('Contestado: Arzak lo tendrá en cuenta')) } return }
     // Anything else for Arzak (5 Dec): shown at once with who wrote it, then to the sheet; Arzak redoes the week with it.
+    // A dish they make, added to the catalogue (Arzak completes its ficha in his next run).
+    const fp = e.target.closest('form[data-f="anadirPlato"]')
+    if (fp) {
+      e.preventDefault()
+      const v = (fp.plato.value || '').trim().slice(0, 90)
+      if (!v) return
+      fp.plato.value = ''
+      const nombre = v.charAt(0).toUpperCase() + v.slice(1)
+      est.platos = est.platos || { catalogo: [], probar: [] }
+      est.platos.catalogo.push({ id: 'nuevo-' + Date.now(), nombre, estado: 'nuevo' })
+      pinta()
+      enviar('plato', { op: 'anadir', nombre }).then((ok) => ok && aviso(`${nombre}: en el catálogo. Arzak completará su receta`))
+      return
+    }
     const fn = e.target.closest('form[data-f="nota"]')
     if (fn) {
       e.preventDefault()
@@ -358,9 +462,11 @@
   })
   // Sections stay open across repaints.
   est.abiertas = new Set()
+  // The search redraws only the cards, so the keyboard stays open while typing.
+  document.addEventListener('input', (e) => { if (e.target.id !== 'busca') return; est.busca = e.target.value; const fs = document.querySelector('.fichas'); if (fs) fs.outerHTML = fichasHtml(platosVisibles()) })
   document.addEventListener('toggle', (e) => { const d = e.target; if (d.matches?.('details.seccion')) d.open ? est.abiertas.add(d.dataset.sec) : est.abiertas.delete(d.dataset.sec) }, true)
   // Back to the app after a while: read again.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) leerHoja() })
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { leerHoja(); if (est.vista === 'platos') leerPlatos() } })
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {})
 
   pinta()
