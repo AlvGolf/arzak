@@ -171,6 +171,13 @@ try {
     assert.equal(await ev(`document.querySelectorAll('.pregunta')[1].classList.contains('hecha')`), false, 'una sin contestar no se tacha')
     await ev(`document.querySelectorAll('.pregunta')[0].scrollIntoView({ block: 'start' })`); await espera(300)
     await foto('6b-contestadas')
+    // 5 Dec: under the questions, a box for anything else important for Arzak.
+    await ev(`(() => { const f = document.querySelector('form[data-f="nota"]'); f.t.value = 'El jueves viene la abuela a cenar'; f.requestSubmit() })()`); await espera(900)
+    const ult = H.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.at(-1)
+    assert.deepEqual([ult.tipo, ult.datos.texto, ult.datos.por], ['nota', 'El jueves viene la abuela a cenar', 'Ana'])
+    assert.match(await texto('.nota-extra'), /Ana: «El jueves viene la abuela a cenar»/)
+    await ev(`document.querySelector('.nota-extra').scrollIntoView({ block: 'center' })`); await espera(300)
+    await foto('6c-nota')
     await toca('[data-a="aprobar"]'); await espera(800)
     assert.equal(H.get({ clave: 'casa-123' }).estado.aprobado.por, 'Ana')
     assert.match(await texto('.aprobado'), /Aprobada por Ana/)

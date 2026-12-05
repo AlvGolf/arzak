@@ -146,3 +146,8 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
 .vistas{display:flex;gap:2px;margin:14px 0 6px;padding:3px;background:#eef2f0}
 .vistas button{flex:1;border:0;background:none;min-height:44px;font:600 13px 'Chakra Petch',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--suave)}
 .vistas button[aria-pressed=true]{background:#fff;color:var(--tinta);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+/* «¿Algo más?»: a free note for Arzak under the questions */
+.nota-extra .q{font-weight:600}
+.nota-extra form{flex-direction:column;align-items:stretch}
+.nota-extra textarea{resize:vertical;min-height:64px}
+.nota-extra form button{align-self:flex-end;min-height:42px;padding:0 16px}

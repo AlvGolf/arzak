@@ -112,6 +112,18 @@ check('avisos al móvil: cada móvil deja su dirección (sin repetir); solo el P
   assert.equal(a.get({ clave: 'pc-456', que: 'avisos' }).avisos.length, 1)
 })
 
+check('una nota para Arzak: queda en el estado (con quién) y en eventos; vacía, no', () => {
+  const a = cargar()
+  a.post({ clave: 'pc-456', accion: 'semana', semana: SEMANA, compra: COMPRA })
+  const r = a.post({ clave: 'casa-123', accion: 'nota', lunes: L, texto: 'El jueves viene la abuela a cenar', por: 'Ana' })
+  assert.deepEqual(r.estado.notas.map((n) => [n.texto, n.por]), [['El jueves viene la abuela a cenar', 'Ana']])
+  const ev = a.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.at(-1)
+  assert.deepEqual([ev.tipo, ev.datos.texto, ev.datos.por], ['nota', 'El jueves viene la abuela a cenar', 'Ana'])
+  assert.match(a.post({ clave: 'casa-123', accion: 'nota', lunes: L, texto: '  ' }).error, /vacía/)
+  a.post({ clave: 'pc-456', accion: 'semana', semana: SEMANA, compra: COMPRA })
+  assert.equal(a.get({ clave: 'casa-123' }).estado.notas.length, 1, 'la misma semana rehecha conserva las notas')
+})
+
 check('la compra: tachar, destachar, añadir, quitar y cambiar cantidad', () => {
   const a = cargar()
   a.post({ clave: 'pc-456', accion: 'semana', semana: SEMANA, compra: COMPRA })

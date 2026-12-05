@@ -19,7 +19,7 @@
 const DATOS = 'Datos';
 const EVENTOS = 'Eventos';
 const TROZO = 40000;
-const ACCIONES_CASA = ['aprobar', 'cambio', 'respuesta', 'compra'];
+const ACCIONES_CASA = ['aprobar', 'cambio', 'respuesta', 'compra', 'nota'];
 
 function hoja_(nombre, cabecera) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -200,6 +200,13 @@ function actuar_(q, d) {
     estado.resp[i] = r;
     escribir_('estado', estado);
     apuntar_('respuesta', lunes, { i: i, r: r, por: quienDice_(d.por, q), pregunta: limpio_((semana.preguntas || [])[i], 200) });
+  } else if (accion === 'nota') {
+    // Algo más para Arzak, fuera de las preguntas (5 dic): «el jueves viene la abuela», «hay pollo que gastar».
+    const texto = limpio_(d.texto, 400);
+    if (!texto) throw new Error('nota vacía');
+    estado.notas = (estado.notas || []).concat([{ texto: texto, por: quienDice_(d.por, q), cuando: new Date().toISOString() }]).slice(-10);
+    escribir_('estado', estado);
+    apuntar_('nota', lunes, { texto: texto, por: quienDice_(d.por, q) });
   } else if (accion === 'compra') {
     const compra = leer_('compra', []);
     const op = String(d.op || '');
