@@ -97,6 +97,9 @@ try {
     // School days, only dinner; weekends and holidays, lunch and dinner (5 Dec).
     assert.doesNotMatch(await ev(`document.querySelectorAll('.dia')[2].textContent`), /Comida/)
     assert.equal(await ev(`document.querySelectorAll('.dia')[2].querySelectorAll('.cl').length`), 0)
+    // 5 Dec, his rule: the dishes on the cards are read whole, never cut with «…» (a bigger card is fine).
+    const cortados = await ev(`[...document.querySelectorAll('.dia .cn, .dia .cl')].filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === 'ellipsis' || getComputedStyle(e).webkitLineClamp !== 'none').map((e) => e.textContent.slice(0, 40))`)
+    assert.deepEqual(cortados, [], 'platos cortados en las fichas')
     for (const i of [1, 5, 6]) assert.equal(await ev(`[...document.querySelectorAll('.dia')[${i}].querySelectorAll('.cl span')].map(s => s.textContent).join(',')`), 'Comida,Cena', `día ${i}`)
     await foto('3-nevera')
   })
