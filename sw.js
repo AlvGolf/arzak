@@ -1,6 +1,6 @@
 /* Arzak · funciona sin conexión: primero la red (cada cambio llega en cuanto hay internet) y, si no hay, lo último
    guardado. La hoja (script.google.com) no se toca: va siempre por la red. */
-const CACHE = 'arzak-v3'
+const CACHE = 'arzak-v4'
 const BASICO = ['./', './index.html', './app.css', './app.js', './config.js', './manifest.webmanifest', './iconos/icono-192.png', './iconos/icono-512.png']
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASICO)).catch(() => {}))

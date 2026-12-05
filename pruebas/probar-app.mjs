@@ -90,8 +90,35 @@ try {
     assert.equal(await ev(`document.querySelectorAll('.dia').length`), 7)
     assert.match(await texto('.dia'), /lunes.*7/is)
     assert.match(await ev(`document.querySelectorAll('.dia')[1].textContent`), /festivo/)
-    assert.match(await ev(`document.querySelectorAll('.dia')[2].textContent`), /Comida de Luis/)
+    // School days, only dinner; weekends and holidays, lunch and dinner (5 Dec).
+    assert.doesNotMatch(await ev(`document.querySelectorAll('.dia')[2].textContent`), /Comida/)
+    assert.equal(await ev(`document.querySelectorAll('.dia')[2].querySelectorAll('.cl').length`), 0)
+    for (const i of [1, 5, 6]) assert.equal(await ev(`[...document.querySelectorAll('.dia')[${i}].querySelectorAll('.cl span')].map(s => s.textContent).join(',')`), 'Comida,Cena', `día ${i}`)
     await foto('3-nevera')
+  })
+  // 5 Dec: swiping to scroll swapped dinners by accident. A swipe scrolls and sends nothing; holding still lifts the
+  // card, and the swap waits for a «Sí, cambiarlas».
+  await paso('deslizar sobre las fichas no cambia nada; mantener, arrastrar y confirmar sí', async () => {
+    const eventos = () => H.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.length
+    const antes = eventos()
+    const t = (type, x, y) => cdp('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+    await ev(`document.getElementById('cuerpo').scrollTop = 0`)
+    const [ax, ay] = await centro('.dia', 2)
+    await t('touchStart', ax, ay); for (let k = 1; k <= 8; k++) { await t('touchMove', ax + k * 4, ay - k * 25); await espera(16) } await t('touchEnd')
+    await espera(600)
+    assert.equal(eventos(), antes, 'un deslizamiento mandó un cambio')
+    assert.equal(await ev(`document.querySelector('.hoja.ver')`), null, 'un deslizamiento abrió algo')
+    const [x1, y1] = await centro('.dia', 2), [x2, y2] = await centro('.dia', 3)
+    await t('touchStart', x1, y1); await espera(700)
+    assert.equal(await ev(`document.querySelectorAll('.dia.arrastra').length`), 1, 'no se levanta al mantener')
+    for (let k = 1; k <= 10; k++) { await t('touchMove', x1 + ((x2 - x1) * k) / 10, y1 + ((y2 - y1) * k) / 10); await espera(16) }
+    await t('touchEnd'); await espera(500)
+    assert.match(await texto('.hoja.ver'), /¿Cambiar estas dos cenas\?/)
+    assert.equal(eventos(), antes, 'cambió sin confirmar')
+    await foto('3b-confirmar')
+    await toca('[data-a="cambiaSi"]'); await espera(800)
+    const e = H.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.at(-1)
+    assert.deepEqual([e.datos.k, e.datos.texto], ['2026-12-09-cena', 'Cambiar esta cena con la del jueves 10'])
   })
   await paso('al tocar un día se abre con los ingredientes y los pasos de cada plato', async () => {
     await toca('.dia', 1)
@@ -110,8 +137,15 @@ try {
     await toca('.cerrar'); await espera(400)
   })
   await paso('contestar una pregunta y aprobar la semana', async () => {
-    await toca('[data-a="resp"][data-i="0"][data-r="No"]'); await espera(500)
+    // Marked at once, before the sheet answers (5 Dec: it looked dead and she typed «Si» instead).
+    await ev(`(() => { window.__fOrig = window.fetch; const f = window.fetch; window.fetch = (u, o) => (o && o.method === 'POST' ? new Promise((r) => setTimeout(r, 1500)).then(() => f(u, o)) : f(u, o)) })()`)
+    const [rx, ry] = await centro('[data-a="resp"][data-i="0"][data-r="No"]')
+    await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: rx, y: ry }] }); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await espera(200)
+    assert.equal(await ev(`document.querySelector('[data-a="resp"][data-i="0"][data-r="No"]').getAttribute('aria-pressed')`), 'true', 'el No no se marca al momento')
+    await espera(2200)
     assert.equal(H.get({ clave: 'casa-123' }).estado.resp[0], 'No')
+    assert.equal(await ev(`document.querySelector('[data-a="resp"][data-i="0"][data-r="No"]').getAttribute('aria-pressed')`), 'true')
+    await ev('window.fetch = window.__fOrig')
     await ev(`(() => { const f = document.querySelector('form[data-f="resp"][data-i="3"]'); f.r.value = 'Medio pollo y nata'; f.requestSubmit(); return 1 })()`); await espera(700)
     assert.equal(H.get({ clave: 'casa-123' }).estado.resp[3], 'Medio pollo y nata')
     assert.match(await ev(`document.querySelectorAll('.pregunta')[3].textContent`), /Contestado: «Medio pollo y nata»/)
