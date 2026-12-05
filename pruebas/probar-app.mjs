@@ -12,7 +12,9 @@ import { hojaFalsa } from './hoja-falsa.mjs'
 const RAIZ = 'C:/Users/alvar/Documents/Arzak'
 // The real public key of the notices, read from the app's config (public by design).
 const AVISOS = /ARZAK_AVISOS = '([^']+)'/.exec(fs.readFileSync(new URL('../config.js', import.meta.url), 'utf8'))[1]
-const OUT = `${RAIZ}/pruebas/fotos`
+// The screen: a phone by default; ANCHO/ALTO for others (5 Dec: his iPad, upright and on its side).
+const [ANCHO, ALTO] = [Number(process.env.ANCHO) || 390, Number(process.env.ALTO) || 844]
+const OUT = `${RAIZ}/pruebas/fotos${process.env.ANCHO ? `-${ANCHO}x${ALTO}` : ''}`
 fs.mkdirSync(OUT, { recursive: true })
 const { default: WebSocket } = await import('file:///C:/Users/alvar/Documents/JARVIS/jarvis-adewaskar/node_modules/ws/wrapper.mjs')
 
@@ -42,7 +44,7 @@ const srv = createServer((req, res) => {
 
 const CH = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const port = 9403
-const ch = spawn(CH, ['--headless=new', '--mute-audio', `--remote-debugging-port=${port}`, `--user-data-dir=${RAIZ}/pruebas/perfiles/app-${Date.now()}`, '--window-size=390,844', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' })
+const ch = spawn(CH, ['--headless=new', '--mute-audio', `--remote-debugging-port=${port}`, `--user-data-dir=${RAIZ}/pruebas/perfiles/app-${Date.now()}`, `--window-size=${ANCHO},${ALTO}`, '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' })
 const espera = (ms) => new Promise((r) => setTimeout(r, ms))
 let ok = 0
 const mal = []
@@ -61,7 +63,7 @@ try {
   const toca = async (sel, i = 0) => { const c = await centro(sel, i); if (!c) throw new Error(`no está ${sel}`); await espera(150); const [x, y] = await centro(sel, i); await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await espera(450) }
   const texto = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? null`)
   await cdp('Runtime.enable'); await cdp('Page.enable')
-  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+  await cdp('Emulation.setDeviceMetricsOverride', { width: ANCHO, height: ALTO, deviceScaleFactor: 2, mobile: true })
   await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
 
   await paso('sin clave, pide abrir el enlace', async () => {
