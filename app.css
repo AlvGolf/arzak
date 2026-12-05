@@ -1,0 +1,122 @@
+/* Arzak · la app (ronda 2, E: la nevera, la carta y MAAT). White and calm like the chef's card, Fraunces for dishes,
+   Chakra Petch for labels, MAAT gold and its two-corner frame; the week at a glance, a day opens with its recipes. */
+:root{--oro:#b8892c;--oro2:#f0cd78;--tinta:#13241f;--suave:#5c6c66;--linea:#e2e8e5;--azul:#2a7fc0;--fondo:#fbfcfb;color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--fondo);color:var(--tinta);font:16px/1.5 'Figtree',system-ui,sans-serif;overflow:hidden}
+::selection{background:rgba(184,137,44,.25)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--oro);outline-offset:2px}
+.app{display:flex;flex-direction:column;height:100%;max-width:640px;margin:0 auto;position:relative}
+.cab{padding:calc(env(safe-area-inset-top) + 14px) 16px 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.marca{font:600 20px/1 'Chakra Petch',sans-serif;letter-spacing:.24em;display:flex;align-items:center;gap:8px}
+.marca svg{width:24px;height:24px}
+.sem{font:400 11px 'JetBrains Mono',monospace;color:var(--suave);margin-top:4px}
+.yo{display:inline-flex;gap:2px;margin-top:6px;padding:2px;background:#eef2f0}
+.yo button{border:0;background:none;padding:5px 11px;min-height:30px;font:500 12px 'Chakra Petch',sans-serif;letter-spacing:.06em;color:var(--suave)}
+.yo button[aria-pressed=true]{background:#fff;color:var(--tinta);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.act{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linea);background:#fff;padding:9px 12px;min-height:44px;font-size:14px}
+.act svg{width:18px;height:18px;color:var(--oro);transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.act.gira svg{transform:rotate(360deg)}
+.cuerpo{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:12px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px 10px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid var(--linea);background:#fff}
+.tab{border:0;background:none;padding:8px;min-height:50px;display:flex;flex-direction:column;align-items:center;gap:2px;font:500 12px 'Chakra Petch',sans-serif;letter-spacing:.08em;color:#879590}
+.tab svg{width:22px;height:22px}
+.tab[aria-pressed=true]{color:var(--tinta);background:#f3f6f4}
+.tab[aria-pressed=true] svg{color:var(--oro)}
+.aviso{margin:8px 16px;padding:10px 12px;border:1px solid var(--linea);background:#fff;font-size:14px}
+.aviso.mal{border-color:#e7b9a8;background:#fff6f2}
+.resumen{margin:4px 16px 8px;padding:10px 12px;background:#f3f6f4;font-size:13.5px;line-height:1.45;color:var(--suave)}
+/* the week, like the fridge */
+.rejilla{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:6px 16px 8px}
+.dia{position:relative;border:1px solid var(--linea);background:#fff;text-align:left;padding:12px 12px 10px;min-height:136px;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s;display:flex;flex-direction:column;gap:2px}
+.dia::before,.dia::after,.pasillo.sel::before{content:'';position:absolute;width:10px;height:10px;border:1.5px solid var(--oro)}
+.dia::before,.pasillo.sel::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+.dia::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.dia .cd{display:flex;justify-content:space-between;align-items:flex-start}
+.dia .nd{font:600 10.5px 'Chakra Petch',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--oro)}
+.dia .num{font:700 24px/1 'Fraunces',serif}
+.dia svg.mini{width:44px;height:44px;flex:none}
+.dia .cn{font:500 15px/1.2 'Fraunces',serif;margin-top:6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.dia .cm{font-size:11.5px;color:var(--suave);margin-top:auto;padding-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dia .et{font:400 10.5px 'JetBrains Mono',monospace;color:var(--azul)}
+.dia.hoy{border-color:var(--oro)}
+.dia.pedido{background:#fffaf0}
+.dia.arrastra{transform:scale(1.05);box-shadow:0 16px 28px rgba(19,36,31,.18);z-index:3}
+.dia.destino{outline:2px dashed var(--oro);outline-offset:3px}
+.ayuda{font-size:12px;color:var(--suave);padding:0 16px;margin:2px 0 8px}
+.pregunta{margin:8px 16px;border:1px solid var(--linea);background:#fff;padding:12px;font-size:14.5px}
+.pregunta .resp{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.pregunta .resp button{border:1px solid var(--linea);background:#fff;padding:7px 14px;min-height:38px;font-size:14px}
+.pregunta .resp button[aria-pressed=true]{background:var(--tinta);color:#fff;border-color:var(--tinta)}
+.aprobar{margin:8px 16px 14px;width:calc(100% - 32px);border:1px solid var(--tinta);background:var(--tinta);color:#fff;padding:15px;min-height:54px;font:600 13px 'Chakra Petch',sans-serif;letter-spacing:.2em;text-transform:uppercase;position:relative}
+.aprobar::after{content:'';position:absolute;inset:4px;border:1px solid rgba(240,205,120,.45);pointer-events:none}
+.aprobado{margin:8px 16px 14px;text-align:center;padding:12px;border:1px solid var(--oro);font:500 15px 'Fraunces',serif}
+.aprobado small{display:block;font:500 10.5px 'Chakra Petch',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--oro);margin-bottom:2px}
+/* sheets: the day opened, and «pedir un cambio» */
+.velo{position:fixed;inset:0;background:rgba(10,20,16,.32);opacity:0;pointer-events:none;transition:opacity .3s;z-index:5}
+.velo.ver{opacity:1;pointer-events:auto}
+.hoja{position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:#fff;padding:18px 18px calc(env(safe-area-inset-bottom) + 24px);transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:6;box-shadow:0 -10px 30px rgba(0,0,0,.14)}
+.hoja.ver{transform:none}
+.hoja.dia-abierto{top:calc(env(safe-area-inset-top) + 40px);overflow-y:auto}
+.hd{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.hd svg{width:60px;height:60px;flex:none}
+.hd h2{margin:0;font:700 27px/1 'Fraunces',serif}
+.hd small{display:block;font:600 10.5px 'Chakra Petch',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--oro);margin-bottom:4px}
+.cerrar{margin-left:auto;border:1px solid var(--linea);background:#fff;width:44px;height:44px;border-radius:50%;font-size:22px;line-height:1}
+.comida{border-top:1px solid var(--linea);padding:12px 0 6px}
+.t{font:600 10.5px 'Chakra Petch',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--oro)}
+.plato h3{margin:8px 0 2px;font:600 19px/1.25 'Fraunces',serif}
+.meta{font:400 11.5px 'JetBrains Mono',monospace;color:var(--suave)}
+.rec{margin:8px 0 6px;font-size:15px;line-height:1.5}
+.rec h4{margin:8px 0 2px;font:600 10.5px 'Chakra Petch',sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--azul)}
+.rec ul{margin:0;padding-left:18px}
+.rec ol{margin:0;padding-left:22px}
+.rec ol li::marker{color:var(--oro);font-weight:700}
+.nota{font-size:13px;color:var(--suave);font-style:italic;margin:2px 0 4px}
+.pedido{font-size:13.5px;color:var(--oro);margin:4px 0}
+.lnk{border:1px solid var(--linea);background:#fff;font:600 12px 'Chakra Petch',sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:10px 12px;min-height:44px;margin:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{border:1px solid var(--linea);background:#fff;padding:9px 13px;min-height:40px;font-size:14px}
+.chip[aria-pressed=true],.chip.si{background:var(--tinta);color:#fff;border-color:var(--tinta)}
+textarea,input{font-family:inherit;font-size:16px;line-height:1.35;width:100%;border:1px solid var(--linea);background:#fff;color:var(--tinta);padding:10px 12px;border-radius:0}
+/* the shopping: by dish first, then the supermarket's sections (add there); a tick strikes, never deletes */
+.lista{padding:0 16px 14px}
+.cuenta{font:400 11.5px 'JetBrains Mono',monospace;color:var(--suave);margin:4px 0}
+.barra{height:3px;background:#eef2f0;overflow:hidden;margin:4px 0 10px}
+.barra i{display:block;height:100%;background:var(--oro);transition:width .4s}
+.lista h2{margin:16px 0 4px;font:600 11px 'Chakra Petch',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--azul)}
+.grupo h3{margin:12px 0 2px;font:500 16px 'Fraunces',serif;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.grupo h3 small{font:400 11px 'JetBrains Mono',monospace;color:var(--suave);white-space:nowrap}
+.item{display:grid;grid-template-columns:30px minmax(0,1fr) auto 36px;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eef2f0;font-size:15.5px}
+.item .n{cursor:pointer}
+.item .q{font:400 12.5px 'JetBrains Mono',monospace;color:var(--suave);white-space:nowrap;max-width:9.5em;overflow:hidden;text-overflow:ellipsis}
+.item .x{border:0;background:none;color:#9aa8a3;min-height:36px;font-size:20px;line-height:1}
+.item.hecho .n,.item.hecho .q{text-decoration:line-through;color:#9aa8a3}
+.item .por{display:block;font:400 10.5px 'JetBrains Mono',monospace;color:var(--azul)}
+.caja{width:24px;height:24px;padding:0;border:1.5px solid #b9c6c1;background:transparent;display:grid;place-items:center;transition:background .2s,border-color .2s}
+.caja svg{width:15px;height:15px;opacity:0;transition:opacity .2s;stroke:var(--oro2)}
+.item.hecho .caja{background:var(--tinta);border-color:var(--tinta)}
+.item.hecho .caja svg{opacity:1}
+details.seccion{border-bottom:1px solid var(--linea)}
+details.seccion summary{list-style:none;cursor:pointer;padding:12px 0;display:flex;justify-content:space-between;font:500 16px 'Fraunces',serif}
+details.seccion summary::-webkit-details-marker{display:none}
+details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var(--suave)}
+.anadir{display:flex;gap:8px;margin:8px 0 12px}
+.anadir input{flex:1}
+.anadir button{border:0;background:var(--tinta);color:#fff;padding:0 16px;min-height:46px;font:600 13px 'Chakra Petch',sans-serif;letter-spacing:.08em}
+/* first time: who are you, and the key */
+.portada{position:fixed;inset:0;background:var(--fondo);z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+.portada svg{width:84px;height:84px}
+.portada h1{margin:0;font:600 24px 'Chakra Petch',sans-serif;letter-spacing:.24em}
+.portada p{margin:0;color:var(--suave);max-width:30ch}
+.portada .chips{justify-content:center}
+.portada .chip{min-width:120px;min-height:52px;font:600 15px 'Chakra Petch',sans-serif;letter-spacing:.06em}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%) translateY(20px);opacity:0;background:var(--tinta);color:#fff;padding:10px 14px;font-size:14px;transition:opacity .25s,transform .25s;z-index:9;max-width:90vw}
+.toast{pointer-events:none}
+.toast.ver{opacity:1;transform:translateX(-50%)}
+.toast button{pointer-events:auto}
+.pregunta form{display:flex;gap:6px;margin-top:8px}
+.pregunta form input{flex:1;padding:8px 10px}
+.pregunta form button{border:1px solid var(--tinta);background:var(--tinta);color:#fff;padding:0 12px;min-height:40px;font:600 12px 'Chakra Petch',sans-serif;letter-spacing:.08em}
+.pregunta .dicho{font-size:13px;color:var(--oro);margin-top:6px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

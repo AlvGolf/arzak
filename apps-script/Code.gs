@@ -1,0 +1,210 @@
+/**
+ * Arzak, la app de casa (5 dic 2026). La hoja guarda la semana que propone Arzak (el menú, las recetas, la compra
+ * y sus preguntas) y lo que hacéis en la app: aprobar, pedir un cambio, contestar y llevar la compra. La instaláis
+ * los de casa; vale lo que haga el primero, y se apunta quién fue.
+ *
+ * Dos claves, en Propiedades del script (Configuración del proyecto · Propiedades del script):
+ *   CLAVE_CASA  la de la app, en vuestros dos móviles: leer, aprobar, cambios, respuestas y compra.
+ *   CLAVE_PC    la de la interfaz en tu PC: además, escribir una semana nueva y leer el registro de eventos.
+ * Y tres más, con los nombres de casa (así el código, que es público, no lleva ninguno):
+ *   NOMBRES     quiénes usan la app, separados por comas: «Ana,Luis». La app pregunta cuál eres.
+ *   NOMBRE_PC   quién firma lo que hace la interfaz del PC.
+ *   DIARIO      quién come en casa los días de diario (la comida de diario es la suya).
+ * Sin la clave buena no se lee ni se escribe nada.
+ *
+ * Pestañas (se crean solas):
+ *   Datos    clave · valor (JSON): «semana», «compra», «estado», «version». Un JSON largo se parte en trozos.
+ *   Eventos  n · fecha · tipo · lunes · datos: lo que hacéis en la app, para que la interfaz lo recoja una vez.
+ */
+const DATOS = 'Datos';
+const EVENTOS = 'Eventos';
+const TROZO = 40000;
+const ACCIONES_CASA = ['aprobar', 'cambio', 'respuesta', 'compra'];
+
+function hoja_(nombre, cabecera) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let s = ss.getSheetByName(nombre);
+  if (!s) {
+    s = ss.insertSheet(nombre);
+    s.appendRow(cabecera);
+    s.setFrozenRows(1);
+  }
+  return s;
+}
+const datos_ = () => hoja_(DATOS, ['clave', 'valor']);
+const eventos_ = () => hoja_(EVENTOS, ['n', 'fecha', 'tipo', 'lunes', 'datos']);
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Lee un valor JSON de Datos, juntando sus trozos («semana», «semana#1», …). */
+function leer_(clave, defecto) {
+  const filas = datos_().getDataRange().getValues().slice(1);
+  const trozos = filas.filter((f) => f[0] === clave || String(f[0]).indexOf(clave + '#') === 0)
+    .sort((a, b) => (Number(String(a[0]).split('#')[1]) || 0) - (Number(String(b[0]).split('#')[1]) || 0))
+    .map((f) => String(f[1]));
+  if (!trozos.length) return defecto;
+  try { return JSON.parse(trozos.join('')); } catch (e) { return defecto; }
+}
+
+/** Escribe un valor JSON en Datos, en trozos si pasa del límite de una celda. */
+function escribir_(clave, valor) {
+  const s = datos_();
+  const texto = JSON.stringify(valor);
+  const partes = [];
+  for (let i = 0; i < texto.length; i += TROZO) partes.push(texto.slice(i, i + TROZO));
+  if (!partes.length) partes.push('null');
+  const filas = s.getDataRange().getValues();
+  // Fuera las filas viejas de esta clave (de abajo arriba, para no mover las que quedan).
+  for (let i = filas.length - 1; i >= 1; i--) {
+    const k = String(filas[i][0]);
+    if (k === clave || k.indexOf(clave + '#') === 0) s.deleteRow(i + 1);
+  }
+  partes.forEach((p, i) => s.appendRow([i ? clave + '#' + i : clave, p]));
+}
+
+function siguienteEvento_() {
+  const filas = eventos_().getDataRange().getValues().slice(1);
+  return filas.reduce((m, f) => Math.max(m, Number(f[0]) || 0), 0) + 1;
+}
+function apuntar_(tipo, lunes, d) {
+  const n = siguienteEvento_();
+  eventos_().appendRow([n, new Date().toISOString(), tipo, lunes, JSON.stringify(d || {})]);
+  return n;
+}
+
+const limpio_ = (t, n) => String(t == null ? '' : t).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const props_ = () => PropertiesService.getScriptProperties();
+/** The names of the house, from the script's properties (never in the public code). */
+function nombres_() {
+  return String(props_().getProperty('NOMBRES') || '').split(',').map((n) => limpio_(n, 20)).filter(Boolean).slice(0, 6);
+}
+/** Who did it: one of the house's names as the app says it, NOMBRE_PC from the PC, «alguien de casa» if not. */
+function quienDice_(por, q) {
+  if (q === 'pc') return limpio_(props_().getProperty('NOMBRE_PC'), 20) || 'el PC';
+  const n = limpio_(por, 20);
+  return nombres_().indexOf(n) >= 0 ? n : 'alguien de casa';
+}
+function quien_(clave) {
+  const p = props_();
+  const pc = p.getProperty('CLAVE_PC'), casa = p.getProperty('CLAVE_CASA');
+  if (!clave) return null;
+  if (pc && clave === pc) return 'pc';
+  if (casa && clave === casa) return 'casa';
+  return null;
+}
+
+/** Todo lo que necesita la app: la semana, la compra, el estado y su versión. */
+function todo_() {
+  return { ok: true, version: leer_('version', 0), nombres: nombres_(), diario: limpio_(props_().getProperty('DIARIO'), 20), semana: leer_('semana', null), compra: leer_('compra', []), estado: leer_('estado', {}) };
+}
+
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  const q = quien_(p.clave);
+  if (!q) return json_({ ok: false, error: 'clave' });
+  if (p.que === 'eventos') {
+    if (q !== 'pc') return json_({ ok: false, error: 'clave' });
+    const desde = Number(p.desde) || 0;
+    const filas = eventos_().getDataRange().getValues().slice(1).filter((f) => Number(f[0]) > desde);
+    return json_({ ok: true, eventos: filas.map((f) => ({ n: Number(f[0]), fecha: String(f[1]), tipo: String(f[2]), lunes: String(f[3]), datos: JSON.parse(String(f[4]) || '{}') })) });
+  }
+  return json_(todo_());
+}
+
+/** Una cosa de la compra que viene del PC: con su id fijo. */
+function cosa_(x, i) {
+  return { id: limpio_(x.id || 'a' + i, 40), cosa: limpio_(x.cosa, 60), cantidad: limpio_(x.cantidad, 30), seccion: limpio_(x.seccion, 30) || 'Otros', platos: (x.platos || []).map((p) => limpio_(p, 90)).slice(0, 6), de: 'arzak', tachado: false };
+}
+
+/** El corazón, sin la petición: q («pc» o «casa») y la acción. Devuelve la respuesta. Lo usan las pruebas. */
+function actuar_(q, d) {
+  const accion = String(d.accion || '');
+  if (accion === 'semana') {
+    if (q !== 'pc') throw new Error('clave');
+    const s = d.semana;
+    if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(String(s.lunes || ''))) throw new Error('semana sin lunes');
+    const antes = leer_('semana', null);
+    const misma = antes && antes.lunes === s.lunes;
+    // La misma semana rehecha (un cambio): lo que tachasteis o añadisteis se conserva; una semana nueva empieza limpia.
+    const vieja = misma ? leer_('compra', []) : [];
+    const tachadas = {};
+    vieja.forEach((x) => { if (x.tachado) tachadas[(x.cosa + '|' + x.cantidad).toLowerCase()] = true; });
+    const compra = (d.compra || []).slice(0, 150).map(cosa_).filter((x) => x.cosa);
+    compra.forEach((x) => { if (tachadas[(x.cosa + '|' + x.cantidad).toLowerCase()]) x.tachado = true; });
+    const suyas = vieja.filter((x) => x.de === 'casa' && !x.quitado);
+    escribir_('semana', s);
+    escribir_('compra', compra.concat(suyas));
+    const estado = misma ? leer_('estado', {}) : {};
+    estado.aprobado = null;
+    estado.cambios = {};
+    estado.resp = misma ? estado.resp || {} : {};
+    escribir_('estado', estado);
+    const v = Number(leer_('version', 0)) + 1;
+    escribir_('version', v);
+    return { ok: true, version: v };
+  }
+  if (ACCIONES_CASA.indexOf(accion) < 0) throw new Error('acción desconocida');
+  const semana = leer_('semana', null);
+  if (!semana) throw new Error('no hay semana');
+  // Una app con la semana vieja abierta no cambia la nueva: tiene que actualizar.
+  if (d.lunes && d.lunes !== semana.lunes) return { ok: false, error: 'otra semana', version: leer_('version', 0) };
+  const estado = leer_('estado', {});
+  const lunes = semana.lunes;
+  if (accion === 'aprobar') {
+    if (!estado.aprobado) {
+      estado.aprobado = { cuando: new Date().toISOString(), por: quienDice_(d.por, q) };
+      escribir_('estado', estado);
+      apuntar_('aprobar', lunes, { por: estado.aprobado.por });
+    }
+  } else if (accion === 'cambio') {
+    const k = limpio_(d.k, 20), texto = limpio_(d.texto, 300);
+    if (!/^\d{4}-\d{2}-\d{2}-(comida|cena)$/.test(k) || !texto) throw new Error('cambio sin comida o sin texto');
+    estado.cambios = estado.cambios || {};
+    estado.cambios[k] = texto;
+    escribir_('estado', estado);
+    apuntar_('cambio', lunes, { k: k, texto: texto, por: quienDice_(d.por, q) });
+  } else if (accion === 'respuesta') {
+    const i = Number(d.i), r = limpio_(d.r, 200);
+    if (!(i >= 0 && i < 20)) throw new Error('pregunta no válida');
+    estado.resp = estado.resp || {};
+    estado.resp[i] = r;
+    escribir_('estado', estado);
+    apuntar_('respuesta', lunes, { i: i, r: r, por: quienDice_(d.por, q), pregunta: limpio_((semana.preguntas || [])[i], 200) });
+  } else if (accion === 'compra') {
+    const compra = leer_('compra', []);
+    const op = String(d.op || '');
+    if (op === 'anadir') {
+      const cosa = limpio_(d.cosa, 60);
+      if (!cosa) throw new Error('falta la cosa');
+      compra.push({ id: 's' + Date.now().toString(36), cosa: cosa, cantidad: limpio_(d.cantidad, 30), seccion: limpio_(d.seccion, 30) || 'Otros', platos: [], de: 'casa', por: quienDice_(d.por, q), tachado: false });
+    } else {
+      const x = compra.find((y) => y.id === String(d.id));
+      if (!x) return { ok: false, error: 'ya no está', version: leer_('version', 0) };
+      if (op === 'tachar') x.tachado = true;
+      else if (op === 'destachar') x.tachado = false;
+      else if (op === 'quitar') x.quitado = true;
+      else if (op === 'reponer') x.quitado = false;
+      else if (op === 'cantidad') x.cantidad = limpio_(d.cantidad, 30);
+      else throw new Error('operación desconocida');
+    }
+    escribir_('compra', compra);
+  }
+  return todo_();
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    const d = JSON.parse(e.postData.contents);
+    const q = quien_(d.clave);
+    if (!q) return json_({ ok: false, error: 'clave' });
+    return json_(actuar_(q, d));
+  } catch (err) {
+    return json_({ ok: false, error: String(err.message || err) });
+  } finally {
+    lock.releaseLock();
+  }
+}

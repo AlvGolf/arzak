@@ -1,0 +1,157 @@
+// The app end to end on a simulated iPhone (390×844, muted headless Chrome): a local server serves the app and runs
+// the real Apps Script over a fake sheet, seeded with Arzak's real week of 7-13 Dec. Opens the key link, says who,
+// the fridge, a day with its recipes, a change, an answer, approve; the shopping: tick (stays struck), add in a
+// section, remove and undo. Checks the sheet after each step. Shots in pruebas/fotos. Run: node pruebas/probar-app.mjs
+import { spawn } from 'node:child_process'
+import { createServer } from 'node:http'
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import { extname, resolve } from 'node:path'
+import { hojaFalsa } from './hoja-falsa.mjs'
+
+const RAIZ = 'C:/Users/alvar/Documents/Arzak'
+const OUT = `${RAIZ}/pruebas/fotos`
+fs.mkdirSync(OUT, { recursive: true })
+const { default: WebSocket } = await import('file:///C:/Users/alvar/Documents/JARVIS/jarvis-adewaskar/node_modules/ws/wrapper.mjs')
+
+// The sheet, with the real proposal as the PC would send it.
+const H = hojaFalsa()
+const sem = JSON.parse(fs.readFileSync('C:/Users/alvar/Documents/JARVIS/registros/arzak/semana-2026-12-07.json', 'utf8'))
+const compra = sem.compra.map((x, i) => ({ id: 'a' + i, ...x }))
+assert.equal(H.post({ clave: 'pc-456', accion: 'semana', semana: { lunes: sem.lunes, resumen: sem.resumen, preguntas: sem.preguntas, festivos: sem.festivos, dias: sem.dias }, compra }).ok, true)
+
+const PUERTO = 8971
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
+const srv = createServer((req, res) => {
+  const u = new URL(req.url, 'http://x')
+  if (u.pathname === '/exec') {
+    if (req.method === 'GET') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(H.get(Object.fromEntries(u.searchParams)))) }
+    let b = ''
+    req.on('data', (c) => (b += c))
+    return req.on('end', () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(H.post(b))) })
+  }
+  if (u.pathname === '/config.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(`window.ARZAK_URL = 'http://127.0.0.1:${PUERTO}/exec'`) }
+  const base = resolve(RAIZ)
+  const f = resolve(base, '.' + (u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname)))
+  if (!f.startsWith(base) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end() }
+  res.writeHead(200, { 'content-type': TIPOS[extname(f)] || 'application/octet-stream' })
+  res.end(fs.readFileSync(f))
+}).listen(PUERTO, '127.0.0.1')
+
+const CH = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+const port = 9403
+const ch = spawn(CH, ['--headless=new', '--mute-audio', `--remote-debugging-port=${port}`, `--user-data-dir=${RAIZ}/pruebas/perfiles/app-${Date.now()}`, '--window-size=390,844', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' })
+const espera = (ms) => new Promise((r) => setTimeout(r, ms))
+let ok = 0
+const mal = []
+const paso = async (n, f) => { try { await f(); ok++; console.log('ok', n) } catch (e) { mal.push(n); console.log('MAL', n, '\n ', e.message) } }
+try {
+  let lista
+  for (let i = 0; i < 40; i++) { try { lista = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); if (lista.find((t) => t.type === 'page')) break } catch {} await espera(300) }
+  const ws = new WebSocket(lista.find((t) => t.type === 'page').webSocketDebuggerUrl)
+  await new Promise((r) => ws.once('open', r))
+  let n = 0; const pend = new Map(); const errores = []
+  ws.on('message', (m) => { const d = JSON.parse(m); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id) } if (d.method === 'Runtime.exceptionThrown') errores.push(d.params.exceptionDetails.exception?.description?.slice(0, 300)) })
+  const cdp = (method, params = {}) => new Promise((r) => { const id = ++n; pend.set(id, r); ws.send(JSON.stringify({ id, method, params })) })
+  const ev = async (expr) => (await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value
+  const foto = async (nombre) => { const r = await cdp('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`${OUT}/${nombre}.png`, Buffer.from(r.result.data, 'base64')); console.log('  foto', nombre) }
+  const centro = (sel, i = 0) => ev(`(() => { const e = document.querySelectorAll(${JSON.stringify(sel)})[${i}]; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()`)
+  const toca = async (sel, i = 0) => { const c = await centro(sel, i); if (!c) throw new Error(`no está ${sel}`); await espera(150); const [x, y] = await centro(sel, i); await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await espera(450) }
+  const texto = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? null`)
+  await cdp('Runtime.enable'); await cdp('Page.enable')
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+
+  await paso('sin clave, pide abrir el enlace', async () => {
+    await cdp('Page.navigate', { url: `http://127.0.0.1:${PUERTO}/` }); await espera(2500)
+    await espera(1500)
+    assert.match(await texto('.portada'), /abre en este móvil el enlace con la clave/)
+    await foto('1-sin-clave')
+  })
+  await paso('con el enlace: la clave se guarda, sale de la dirección y pregunta quién eres', async () => {
+    await cdp('Page.navigate', { url: `http://127.0.0.1:${PUERTO}/#clave=casa-123` }); await espera(2500)
+    assert.equal(await ev('location.hash'), '')
+    assert.match(await texto('.portada'), /¿Quién eres\?/)
+    await foto('2-quien')
+    await toca('.portada [data-n="Ana"]'); await espera(600)
+    assert.equal(await ev(`document.querySelector('.portada')`), null)
+  })
+  await paso('la nevera: los siete días con su cena; lunes y martes, festivos', async () => {
+    assert.equal(await ev(`document.querySelectorAll('.dia').length`), 7)
+    assert.match(await texto('.dia'), /lunes.*7/is)
+    assert.match(await ev(`document.querySelectorAll('.dia')[1].textContent`), /festivo/)
+    assert.match(await ev(`document.querySelectorAll('.dia')[2].textContent`), /Comida de Luis/)
+    await foto('3-nevera')
+  })
+  await paso('al tocar un día se abre con los ingredientes y los pasos de cada plato', async () => {
+    await toca('.dia', 1)
+    assert.match(await texto('.hoja.dia-abierto.ver'), /Martes 8/)
+    assert.ok(await ev(`document.querySelectorAll('.hoja.dia-abierto .rec li').length`) > 4)
+    await foto('4-dia')
+  })
+  await paso('pedir un cambio: llega a la hoja con quién lo pidió', async () => {
+    await toca('.hoja.dia-abierto [data-a="hoja"]', 1)
+    await toca('[data-a="chip"]', 2)
+    await foto('5-cambio')
+    await toca('[data-a="envia"]'); await espera(800)
+    const e = H.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos
+    assert.deepEqual([e.at(-1).tipo, e.at(-1).datos.k, e.at(-1).datos.texto, e.at(-1).datos.por], ['cambio', '2026-12-08-cena', 'Con pasta', 'Ana'])
+    assert.match(await texto('.hoja.dia-abierto'), /Pedido a Arzak: «Con pasta»/)
+    await toca('.cerrar'); await espera(400)
+  })
+  await paso('contestar una pregunta y aprobar la semana', async () => {
+    await toca('[data-a="resp"][data-i="0"][data-r="No"]'); await espera(500)
+    assert.equal(H.get({ clave: 'casa-123' }).estado.resp[0], 'No')
+    await ev(`(() => { const f = document.querySelector('form[data-f="resp"][data-i="3"]'); f.r.value = 'Medio pollo y nata'; f.requestSubmit(); return 1 })()`); await espera(700)
+    assert.equal(H.get({ clave: 'casa-123' }).estado.resp[3], 'Medio pollo y nata')
+    assert.match(await ev(`document.querySelectorAll('.pregunta')[3].textContent`), /Contestado: «Medio pollo y nata»/)
+    await toca('[data-a="aprobar"]'); await espera(800)
+    assert.equal(H.get({ clave: 'casa-123' }).estado.aprobado.por, 'Ana')
+    assert.match(await texto('.aprobado'), /Aprobada por Ana/)
+    await foto('6-aprobada')
+  })
+  await paso('la compra: por plato primero, luego las secciones del súper', async () => {
+    await toca('[data-a="vista"][data-v="compra"]')
+    const hs = await ev(`[...document.querySelectorAll('.lista h2')].map((h) => h.textContent)`)
+    assert.deepEqual(hs, ['Por plato', 'Por secciones del súper'])
+    await foto('7-compra')
+  })
+  await paso('marcar un producto lo deja tachado, no lo borra (y se marca en sus dos sitios)', async () => {
+    const id = await ev(`document.querySelector('.item [data-a="tacha"]').dataset.id`)
+    await toca('.item [data-a="tacha"]'); await espera(600)
+    assert.equal(H.get({ clave: 'casa-123' }).compra.find((x) => x.id === id).tachado, true)
+    assert.ok(await ev(`[...document.querySelectorAll('.item.hecho [data-id="${id}"]')].length >= 1`))
+    assert.ok(await ev(`document.querySelectorAll('[data-a="tacha"][data-id="${id}"]').length >= 2`), 'sigue en la lista')
+    await foto('8-tachado')
+  })
+  await paso('añadir algo dentro de su sección del súper', async () => {
+    await ev(`document.querySelector('details.seccion[data-sec="Lácteos y huevos"]').open = true; 1`); await espera(300)
+    await ev(`(() => { const f = document.querySelector('form[data-sec="Lácteos y huevos"]'); f.cosa.value = 'leche sin lactosa'; f.requestSubmit(); return 1 })()`); await espera(800)
+    const x = H.get({ clave: 'casa-123' }).compra.find((y) => y.cosa === 'Leche sin lactosa')
+    assert.deepEqual([x.seccion, x.de, x.por], ['Lácteos y huevos', 'casa', 'Ana'])
+    assert.match(await texto('details.seccion[data-sec="Lácteos y huevos"]'), /Leche sin lactosa.*añadido por Ana/s)
+    await foto('9-anadido')
+  })
+  await paso('quitar y deshacer', async () => {
+    const id = await ev(`document.querySelector('.item [data-a="quita"]').dataset.id`)
+    await toca('.item [data-a="quita"]'); await espera(700)
+    assert.equal(H.get({ clave: 'casa-123' }).compra.find((x) => x.id === id).quitado, true)
+    await foto('10-quitado')
+    await ev(`[...document.querySelectorAll('#toast button')].find((b) => b.textContent === 'Deshacer')?.click(); 1`); await espera(700)
+    assert.equal(H.get({ clave: 'casa-123' }).compra.find((x) => x.id === id).quitado, false)
+  })
+  await paso('Actualizar trae lo que cambió en la hoja (lo que tachó el otro móvil)', async () => {
+    const x = H.get({ clave: 'casa-123' }).compra.find((y) => !y.tachado)
+    H.post({ clave: 'casa-123', accion: 'compra', lunes: sem.lunes, op: 'tachar', id: x.id, por: 'Luis' })
+    await toca('[data-a="act"]'); await espera(900)
+    assert.ok(await ev(`document.querySelector('.item.hecho [data-id="${x.id}"]') !== null`))
+  })
+  console.log('errores de la página:', errores.length ? errores : 'ninguno')
+  if (errores.length) mal.push('errores de la página')
+  ws.close()
+} finally {
+  try { process.kill(ch.pid) } catch {}
+  srv.close()
+}
+console.log(`\n${ok} ok, ${mal.length} mal`)
+if (mal.length) process.exit(1)
