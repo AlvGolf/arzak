@@ -166,6 +166,48 @@
       ${/* One view at a time (his pick, 5 Dec: a shopping list never shows a product twice) */ est.vistaCompra === 'plato' ? grupos.map(([p, v]) => `<div class="grupo"><h3>${esc(p)}<small>${v.filter((y) => y.x.tachado).length} de ${v.length}</small></h3>${v.map((y) => fila(y.x, y.otros.length ? `<button class="ast" data-a="tambien" data-id="${esc(y.x.id)}" data-p="${esc(JSON.stringify(y.otros))}" aria-label="${esc(y.x.cosa)}: también para otros ${y.otros.length} platos">*</button>` : '')).join('')}</div>`).join('') : SECCIONES.map((sec) => { const v = xs.filter((x) => (SECCIONES.includes(x.seccion) ? x.seccion : 'Otros') === sec); return `<details class="seccion" data-sec="${esc(sec)}"${est.abiertas?.has(sec) ? ' open' : ''}><summary>${esc(sec)}<small>${v.filter((x) => x.tachado).length} de ${v.length}</small></summary>${v.map((x) => fila(x)).join('')}<form class="anadir" data-f="anadir" data-sec="${esc(sec)}"><input name="cosa" placeholder="Añadir en ${esc(sec.toLowerCase())}" autocomplete="off" enterkeyhint="done"><button type="submit">Añadir</button></form></details>` }).join('')}</div>`
   }
 
+  // ---------------------------------------------------------------- adding to the shopping by voice or by hand
+  // «dos litros de leche, una barra de pan y papel higiénico» → three things, each with its quantity and its section.
+  const NUMEROS = { un: '1', una: '1', uno: '1', dos: '2', tres: '3', cuatro: '4', cinco: '5', seis: '6', siete: '7', ocho: '8', nueve: '9', diez: '10', doce: '12', media: '1/2', medio: '1/2' }
+  const UNIDAD = '(?:kilos?|kg|gramos|gr?|litros?|l|ml|unidades|ud|paquetes?|latas?|botes?|bolsas?|docenas?|barras?|botellas?|tarrinas?|cajas?|bandejas?|briks?|bricks?|piezas?|manojos?|mallas?)'
+  function trocear(texto) {
+    return String(texto)
+      .split(/\s*(?:,|;|\n|\s+y\s+|\s+e\s+(?=[^aeiou\s])|\s+tambi[eé]n\s+|\s+adem[aá]s\s+)\s*/i)
+      .map((t) => t.trim().replace(/^(?:y|e|tambi[eé]n|adem[aá]s)\s+/i, '').replace(/[.]+$/, ''))
+      .filter(Boolean)
+      .map((t) => {
+        const pal = t.split(/\s+/)
+        if (NUMEROS[plano(pal[0])]) pal[0] = NUMEROS[plano(pal[0])]
+        const s = pal.join(' ')
+        const m = new RegExp(`^(\\d+(?:[.,/]\\d+)?\\s*(?:${UNIDAD})?)(?:\\s+de)?\\s+(.+)$`, 'i').exec(s)
+        const cosa = (m ? m[2] : s).replace(/^(?:de|el|la|los|las|unos|unas)\s+/i, '')
+        return { cosa: (cosa.charAt(0).toUpperCase() + cosa.slice(1)).slice(0, 60), cantidad: m ? m[1].trim().slice(0, 30) : '' }
+      })
+      .filter((x) => x.cosa.length > 1)
+  }
+  // The section of a thing by its words; the longest match wins («tomate frito» is Despensa, «tomate» is Fruta).
+  const POR_SECCION = {
+    'Fruta y verdura': ['manzana', 'platano', 'pera', 'naranja', 'mandarina', 'limon', 'lima', 'fresa', 'uva', 'kiwi', 'melon', 'sandia', 'pina', 'melocoton', 'cereza', 'ciruela', 'aguacate', 'tomate', 'lechuga', 'cebolla', 'cebolleta', 'ajo', 'patata', 'zanahoria', 'calabacin', 'berenjena', 'pimiento', 'pepino', 'espinaca', 'brocoli', 'coliflor', 'judia verde', 'judias verdes', 'puerro', 'seta', 'perejil', 'cilantro', 'apio', 'calabaza', 'alcachofa', 'esparrago', 'rucula', 'canonigo', 'fruta', 'verdura', 'ensalada', 'boniato', 'jengibre', 'champinon', 'col', 'repollo', 'remolacha', 'nabo', 'hierbabuena', 'albahaca'],
+    'Carnicería': ['pollo', 'pechuga', 'muslo', 'contramuslo', 'ternera', 'cerdo', 'lomo', 'solomillo', 'chuleta', 'costilla', 'carne', 'picada', 'hamburguesa', 'filete', 'cordero', 'conejo', 'pavo', 'albondiga', 'salchicha', 'panceta', 'secreto', 'presa', 'entrecot', 'alitas', 'higado', 'morcilla'],
+    'Pescadería': ['merluza', 'lubina', 'dorada', 'salmon', 'atun fresco', 'bacalao', 'gamba', 'langostino', 'mejillon', 'calamar', 'sepia', 'pulpo', 'almeja', 'boqueron', 'sardina', 'pescado', 'rape', 'emperador', 'trucha', 'lenguado', 'gallo', 'chipiron', 'navaja', 'berberecho'],
+    'Charcutería y quesos': ['jamon', 'chorizo', 'salchichon', 'fuet', 'fiambre', 'pavo en lonchas', 'queso', 'mortadela', 'lomo embuchado', 'bacon', 'beicon', 'paleta', 'cecina', 'sobrasada', 'lonchas'],
+    'Lácteos y huevos': ['leche', 'yogur', 'huevo', 'mantequilla', 'nata', 'kefir', 'batido', 'natillas', 'flan', 'cuajada', 'queso fresco', 'requeson', 'margarina', 'actimel'],
+    'Panadería': ['pan', 'barra', 'baguette', 'pan de molde', 'picos', 'regana', 'tostadas', 'bolleria', 'croissant', 'cruasan', 'magdalena', 'bizcocho', 'pan integral', 'chapata', 'hogaza', 'napolitana', 'donut'],
+    'Despensa': ['arroz', 'pasta', 'macarron', 'espagueti', 'spaghetti', 'fideo', 'tallarin', 'lenteja', 'garbanzo', 'alubia', 'judion', 'harina', 'azucar', 'sal', 'aceite', 'vinagre', 'tomate frito', 'tomate triturado', 'atun', 'conserva', 'lata', 'maiz', 'cafe', 'cacao', 'cola cao', 'colacao', 'galleta', 'cereal', 'especia', 'pimienta', 'oregano', 'pimenton', 'comino', 'caldo', 'mayonesa', 'ketchup', 'mostaza', 'miel', 'mermelada', 'chocolate', 'frutos secos', 'nuez', 'nueces', 'almendra', 'aceituna', 'cous cous', 'cuscus', 'quinoa', 'avena', 'pan rallado', 'levadura', 'infusion', 'manzanilla', 'legumbre', 'pure de patata', 'sopa', 'gazpacho', 'tortitas', 'snack', 'patatas fritas', 'palomitas'],
+    'Congelados': ['congelado', 'congelada', 'helado', 'pizza', 'guisantes', 'croqueta', 'varitas', 'rebozado', 'nuggets', 'hielo', 'empanadilla', 'san jacobo', 'verduras congeladas', 'pescado congelado'],
+    'Bebidas': ['agua', 'zumo', 'refresco', 'coca cola', 'cocacola', 'cerveza', 'vino', 'gaseosa', 'tonica', 'aquarius', 'nestea', 'bebida', 'fanta', 'sidra', 'cava', 'mosto', 'leche de avena', 'bebida de avena'],
+    'Droguería y limpieza': ['papel higienico', 'papel de cocina', 'servilleta', 'detergente', 'suavizante', 'lavavajillas', 'friegasuelos', 'fregasuelos', 'lejia', 'jabon', 'champu', 'gel', 'pasta de dientes', 'dentifrico', 'cepillo', 'desodorante', 'bolsas de basura', 'bolsa de basura', 'estropajo', 'bayeta', 'panuelos', 'colonia', 'compresa', 'cuchilla', 'insecticida', 'ambientador', 'limpiacristales', 'papel de aluminio', 'papel aluminio', 'film', 'toallitas', 'panales'],
+  }
+  const PALABRAS = Object.entries(POR_SECCION).flatMap(([sec, ps]) => ps.map((p) => [p, sec])).sort((a, b) => b[0].length - a[0].length)
+  function seccionDe(cosa) {
+    const t = ` ${plano(cosa).replace(/[^a-z0-9ñ]+/g, ' ')} `
+    // Something already in this week's list keeps the section it has there.
+    const ya = ((est.datos && est.datos.compra) || []).find((x) => plano(x.cosa) === plano(cosa) && x.seccion && x.seccion !== 'Otros')
+    if (ya) return ya.seccion
+    const hit = PALABRAS.find(([p]) => new RegExp(` ${p}(?:s|es)? `).test(t))
+    return hit ? hit[1] : 'Otros'
+  }
+
   // ---------------------------------------------------------------- Platos (his pick, ronda 3: P2 + P1's search)
   // Cards with filters that combine, «Catálogo | Para probar», a search by name or ingredient, and a tapped card opens
   // the whole dish: ingredients, recipe and its marks (that can be changed). The catalogue is the PC's, read apart.
@@ -458,7 +500,16 @@
     const v = (f.cosa.value || '').trim()
     if (!v) return
     f.cosa.value = ''
-    enviar('compra', { op: 'anadir', cosa: v.charAt(0).toUpperCase() + v.slice(1), seccion: f.dataset.sec || 'Otros' })
+    // 5 Dec, a fault he found: «leche, pan y papel higiénico» dictated in one go went in as one thing in Otros. Now
+    // each thing goes apart, to its own section (the section's own box keeps its section).
+    const cosas = trocear(v).map((x) => ({ ...x, seccion: f.dataset.sec || seccionDe(x.cosa) }))
+    est.datos.compra = [...(est.datos.compra || []), ...cosas.map((x, i) => ({ id: `tmp-${Date.now()}-${i}`, ...x, platos: [], de: 'casa', por: est.yo, tachado: false }))]
+    pinta()
+    ;(async () => {
+      let ok = true
+      for (const x of cosas) ok = (await enviar('compra', { op: 'anadir', cosa: x.cosa, cantidad: x.cantidad, seccion: x.seccion })) && ok
+      if (ok) aviso(cosas.length === 1 ? `Añadido en ${cosas[0].seccion.toLowerCase()}` : `Añadidas ${cosas.length} cosas, cada una en su sección`)
+    })()
   })
   // Sections stay open across repaints.
   est.abiertas = new Set()

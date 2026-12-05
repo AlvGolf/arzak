@@ -262,6 +262,15 @@ try {
     assert.match(await texto('details.seccion[data-sec="Lácteos y huevos"]'), /Leche sin lactosa.*añadido por Ana/s)
     await foto('9-anadido')
   })
+  // 5 Dec, a fault he found: several things dictated in one go went in as one thing in Otros.
+  await paso('dictar varias cosas de golpe: cada una aparte, con su cantidad y en su sección', async () => {
+    const antes = H.get({ clave: 'casa-123' }).compra.length
+    await ev(`(() => { const f = document.querySelector('form[data-f="anadir"]:not([data-sec])'); f.cosa.value = 'dos litros de leche, una barra de pan y papel higiénico también tomate frito y tomates'; f.requestSubmit() })()`); await espera(3500)
+    const nuevas = H.get({ clave: 'casa-123' }).compra.slice(antes).map((x) => [x.cosa, x.cantidad, x.seccion])
+    assert.deepEqual(nuevas, [['Leche', '2 litros', 'Lácteos y huevos'], ['Pan', '1 barra', 'Panadería'], ['Papel higiénico', '', 'Droguería y limpieza'], ['Tomate frito', '', 'Despensa'], ['Tomates', '', 'Fruta y verdura']])
+    await ev(`(() => { const f = document.querySelector('form[data-f="anadir"]:not([data-sec])'); f.cosa.value = 'Cosa rara sin sección'; f.requestSubmit() })()`); await espera(1500)
+    assert.equal(H.get({ clave: 'casa-123' }).compra.at(-1).seccion, 'Otros', 'lo que no conoce, a Otros')
+  })
   await paso('quitar y deshacer', async () => {
     const id = await ev(`document.querySelector('.item [data-a="quita"]').dataset.id`)
     await toca('.item [data-a="quita"]'); await espera(700)
