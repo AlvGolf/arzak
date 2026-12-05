@@ -132,6 +132,14 @@ function doGet(e) {
   return json_(todo_());
 }
 
+/**
+ * Para dar el permiso de Drive una vez: en el editor, elige «autorizarDrive» arriba y pulsa Ejecutar. Google pide el
+ * permiso (Drive) y crea la carpeta «Arzak · tickets». Publicar no lo pide: hace falta ejecutarlo a mano.
+ */
+function autorizarDrive() {
+  return 'Carpeta lista: ' + carpetaTickets_().getName();
+}
+
 /** La carpeta de los tickets en vuestro Drive, «Arzak · tickets» (se crea sola la primera vez). */
 function carpetaTickets_() {
   const it = DriveApp.getFoldersByName('Arzak · tickets');
