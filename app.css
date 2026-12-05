@@ -129,3 +129,8 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
 /* the notices: a quiet button under the week, once per phone */
 .avisar{display:block;margin:0 16px 18px;width:calc(100% - 32px);border:1px solid var(--linea);background:#fff;color:var(--tinta);padding:12px;min-height:46px;font:600 12.5px 'Chakra Petch',sans-serif;letter-spacing:.06em}
 .avisos-si{margin:0 0 18px}
+/* an answered question: struck through, its answer in gold, still open to change */
+.pregunta.hecha{background:#fbfaf6}
+.pregunta.hecha .q{text-decoration:line-through;text-decoration-color:var(--oro);color:var(--suave)}
+.pregunta .dicho{display:flex;align-items:center;gap:6px}
+.pregunta .dicho svg{width:15px;height:15px;stroke:var(--oro);flex:none}

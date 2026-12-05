@@ -113,7 +113,7 @@
           : `<div class="cn">${esc(txt(d.cena))}</div>`}
         ${cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? '<div class="et">cambio pedido a Arzak</div>' : ''}</button>`).join('')}</div>
       <p class="ayuda">Toca un día para ver sus recetas. Para cambiar dos cenas, mantén el dedo quieto sobre un día hasta que se levante y llévalo sobre el otro.</p>
-      ${(s.preguntas || []).map((q, i) => `<div class="pregunta">${esc(q)}<div class="resp">${['Sí', 'No'].map((r) => `<button data-a="resp" data-i="${i}" data-r="${r}" aria-pressed="${plano(resp[i]) === plano(r)}">${r}</button>`).join('')}</div>${resp[i] && !['si', 'no'].includes(plano(resp[i])) ?`<p class="dicho">Contestado: «${esc(resp[i])}»</p>` : ''}<form data-f="resp" data-i="${i}"><input name="r" placeholder="O escribe la respuesta" autocomplete="off" enterkeyhint="send"><button type="submit">Enviar</button></form></div>`).join('')}
+      ${/* Answered: struck through with its answer, and still open to change (5 Dec, Sonia). */ (s.preguntas || []).map((q, i) => `<div class="pregunta${resp[i] ? ' hecha' : ''}"><span class="q">${esc(q)}</span>${resp[i] ? `<p class="dicho">${ICO.ok}Contestada: «${esc(resp[i])}»</p>` : ''}<div class="resp">${['Sí', 'No'].map((r) => `<button data-a="resp" data-i="${i}" data-r="${r}" aria-pressed="${plano(resp[i]) === plano(r)}">${r}</button>`).join('')}</div><form data-f="resp" data-i="${i}"><input name="r" placeholder="${resp[i] ? 'Cambiar la respuesta' : 'O escribe la respuesta'}" autocomplete="off" enterkeyhint="send"><button type="submit">Enviar</button></form></div>`).join('')}
       ${e.aprobado ? `<div class="aprobado"><small>Aprobada por ${esc(e.aprobado.por)}</small>La compra está lista</div>` : '<button class="aprobar" data-a="aprobar">Aprobar la semana</button>'}
       ${puedeAvisar() ? (est.avisos ? '<p class="ayuda avisos-si">Avisos activados en este móvil: te llega uno cuando Arzak cambia el menú.</p>' : '<button class="avisar" data-a="avisos">Avisarme cuando Arzak cambie el menú</button>') : ''}`
   }
@@ -280,7 +280,7 @@
       return
     }
     const fr = e.target.closest('form[data-f="resp"]')
-    if (fr) { e.preventDefault(); const v = (fr.r.value || '').trim(); if (v) { fr.r.value = ''; enviar('respuesta', { i: +fr.dataset.i, r: v }).then((ok) => ok && aviso('Contestado: Arzak lo tendrá en cuenta')) } return }
+    if (fr) { e.preventDefault(); const v = (fr.r.value || '').trim(); if (v) { fr.r.value = ''; const e2 = (est.datos.estado = est.datos.estado || {}); e2.resp = { ...(e2.resp || {}), [+fr.dataset.i]: v }; pinta(); enviar('respuesta', { i: +fr.dataset.i, r: v }).then((ok) => ok && aviso('Contestado: Arzak lo tendrá en cuenta')) } return }
     const f = e.target.closest('form[data-f="anadir"]')
     if (!f) return
     e.preventDefault()
