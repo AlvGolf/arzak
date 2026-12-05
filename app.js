@@ -129,16 +129,30 @@
 
   // ---------------------------------------------------------------- the shopping
   function fila(x, extra = '') {
-    return `<div class="item${x.tachado ? ' hecho' : ''}"><button class="caja" data-a="tacha" data-id="${esc(x.id)}" aria-label="${x.tachado ? 'Destachar' : 'Tachar'} ${esc(x.cosa)}" aria-pressed="${x.tachado}">${ICO.ok}</button><span class="n" data-a="tacha" data-id="${esc(x.id)}">${esc(x.cosa)}${x.de === 'casa' && x.por ? `<span class="por">añadido por ${esc(x.por)}</span>` : ''}${extra}</span><span class="q">${esc(x.cantidad)}</span><button class="x" data-a="quita" data-id="${esc(x.id)}" aria-label="Quitar ${esc(x.cosa)}">×</button></div>`
+    // The quantity is a button: touched, it becomes a field to change it (5 Dec, his ask). Only one row at a time.
+    const cant = est.editCant === x.id
+      ? `<form class="cant" data-f="cant" data-id="${esc(x.id)}"><input name="c" value="${esc(x.cantidad)}" aria-label="Cantidad de ${esc(x.cosa)}" autocomplete="off" enterkeyhint="done"><button type="submit">OK</button></form>`
+      : `<button class="q" data-a="cant" data-id="${esc(x.id)}" aria-label="Cambiar la cantidad de ${esc(x.cosa)}">${esc(x.cantidad) || '+ cantidad'}</button>`
+    return `<div class="item${x.tachado ? ' hecho' : ''}"><button class="caja" data-a="tacha" data-id="${esc(x.id)}" aria-label="${x.tachado ? 'Destachar' : 'Tachar'} ${esc(x.cosa)}" aria-pressed="${x.tachado}">${ICO.ok}</button><span class="n" data-a="tacha" data-id="${esc(x.id)}">${esc(x.cosa)}${x.de === 'casa' && x.por ? `<span class="por">añadido por ${esc(x.por)}</span>` : ''}${extra}</span>${cant}<button class="x" data-a="quita" data-id="${esc(x.id)}" aria-label="Quitar ${esc(x.cosa)}">×</button></div>`
   }
+  /** The week's dishes in order (Monday lunch first), to place each product under the first dish that needs it. */
+  const ordenPlatos = () => dias().flatMap((d) => ['comida', 'cena'].flatMap((c) => ((d[c] && d[c].platos) || []).map((p) => plano(p.nombre))))
   function compra() {
     const xs = (est.datos.compra || []).filter((x) => !x.quitado)
     const h = xs.filter((x) => x.tachado).length
+    // Each product once (5 Dec: carrots came out under the six dishes that use them): under the first dish of the
+    // week that needs it, with the others in a small line.
+    const orden = ordenPlatos()
+    const sitio = (p) => { const i = orden.indexOf(plano(p)); return i < 0 ? 1e6 : i }
     const porPlato = new Map()
-    xs.forEach((x) => (x.platos && x.platos.length ? x.platos : [x.de === 'casa' ? 'Lo que habéis añadido' : 'Varios']).forEach((p) => porPlato.set(p, [...(porPlato.get(p) || []), x])))
+    xs.forEach((x) => {
+      const ps = x.platos && x.platos.length ? [...x.platos].sort((a, b) => sitio(a) - sitio(b)) : [x.de === 'casa' ? 'Lo que habéis añadido' : 'Varios']
+      porPlato.set(ps[0], [...(porPlato.get(ps[0]) || []), { x, otros: ps.slice(1) }])
+    })
+    const grupos = [...porPlato].sort((a, b) => sitio(a[0]) - sitio(b[0]))
     return `<div class="lista"><p class="cuenta">${h} de ${xs.length} en el carro</p><div class="barra"><i style="width:${xs.length ? (h / xs.length) * 100 : 0}%"></i></div>
       <form class="anadir" data-f="anadir"><input name="cosa" placeholder="Añadir algo a la compra" autocomplete="off" enterkeyhint="done"><button type="submit">Añadir</button></form>
-      <h2>Por plato</h2>${[...porPlato].map(([p, v]) => `<div class="grupo"><h3>${esc(p)}<small>${v.filter((x) => x.tachado).length} de ${v.length}</small></h3>${v.map((x) => fila(x)).join('')}</div>`).join('')}
+      <h2>Por plato</h2>${grupos.map(([p, v]) => `<div class="grupo"><h3>${esc(p)}<small>${v.filter((y) => y.x.tachado).length} de ${v.length}</small></h3>${v.map((y) => fila(y.x, y.otros.length ? `<span class="tambien">también para ${esc(y.otros.join(', '))}</span>` : '')).join('')}</div>`).join('')}
       <h2>Por secciones del súper</h2>${SECCIONES.map((sec) => { const v = xs.filter((x) => (SECCIONES.includes(x.seccion) ? x.seccion : 'Otros') === sec); return `<details class="seccion" data-sec="${esc(sec)}"${est.abiertas?.has(sec) ? ' open' : ''}><summary>${esc(sec)}<small>${v.filter((x) => x.tachado).length} de ${v.length}</small></summary>${v.map((x) => fila(x)).join('')}<form class="anadir" data-f="anadir" data-sec="${esc(sec)}"><input name="cosa" placeholder="Añadir en ${esc(sec.toLowerCase())}" autocomplete="off" enterkeyhint="done"><button type="submit">Añadir</button></form></details>` }).join('')}</div>`
   }
 
@@ -244,6 +258,7 @@
     if (a === 'avisos') return activarAvisos()
     if (a === 'aprobar') { if (await enviar('aprobar')) aviso('Semana aprobada: la compra está lista'); return }
     if (a === 'tacha') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.tachado = !x.tachado; pinta(); return enviar('compra', { op: x.tachado ? 'tachar' : 'destachar', id: x.id }) }
+    if (a === 'cant') { est.editCant = el.dataset.id; pinta(); const i = document.querySelector(`form[data-f="cant"][data-id="${CSS.escape(el.dataset.id)}"] input`); if (i) { i.focus(); i.select() } return }
     if (a === 'quita') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.quitado = true; pinta(); await enviar('compra', { op: 'quitar', id: x.id }); return deshacer(x) }
   })
   // ---------------------------------------------------------------- the notices (5 Dec)
@@ -281,6 +296,18 @@
     }
     const fr = e.target.closest('form[data-f="resp"]')
     if (fr) { e.preventDefault(); const v = (fr.r.value || '').trim(); if (v) { fr.r.value = ''; const e2 = (est.datos.estado = est.datos.estado || {}); e2.resp = { ...(e2.resp || {}), [+fr.dataset.i]: v }; pinta(); enviar('respuesta', { i: +fr.dataset.i, r: v }).then((ok) => ok && aviso('Contestado: Arzak lo tendrá en cuenta')) } return }
+    const fc = e.target.closest('form[data-f="cant"]')
+    if (fc) {
+      e.preventDefault()
+      const x = (est.datos.compra || []).find((y) => y.id === fc.dataset.id)
+      const v = (fc.c.value || '').trim().slice(0, 30)
+      est.editCant = null
+      if (!x || v === (x.cantidad || '')) return pinta()
+      x.cantidad = v
+      pinta()
+      enviar('compra', { op: 'cantidad', id: x.id, cantidad: v }).then((ok) => ok && aviso(`${x.cosa}: ${v || 'sin cantidad'}`))
+      return
+    }
     const f = e.target.closest('form[data-f="anadir"]')
     if (!f) return
     e.preventDefault()

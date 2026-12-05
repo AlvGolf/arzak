@@ -180,7 +180,22 @@ try {
     await toca('[data-a="vista"][data-v="compra"]')
     const hs = await ev(`[...document.querySelectorAll('.lista h2')].map((h) => h.textContent)`)
     assert.deepEqual(hs, ['Por plato', 'Por secciones del súper'])
+    // 5 Dec: carrots came out under the six dishes that use them. In «Por plato», each product once.
+    const veces = await ev(`(() => { const n = {}; document.querySelectorAll('.grupo .caja').forEach((b) => { n[b.dataset.id] = (n[b.dataset.id] || 0) + 1 }); return Object.values(n) })()`)
+    assert.ok(veces.length > 10 && veces.every((v) => v === 1), `repetidos en «Por plato»: ${veces.filter((v) => v > 1).length}`)
+    assert.equal(veces.length, await ev(`document.querySelectorAll('details.seccion .caja').length`), 'los mismos productos en las dos vistas')
+    const varios = await ev(`[...document.querySelectorAll('.grupo .item')].find((i) => i.querySelector('.tambien'))?.querySelector('.tambien').textContent`)
+    assert.match(varios, /^también para /)
     await foto('7-compra')
+  })
+  await paso('cambiar la cantidad: se toca, se escribe y llega a la hoja', async () => {
+    const id = await ev(`document.querySelector('.grupo .item [data-a="cant"]').dataset.id`)
+    await toca(`.grupo [data-a="cant"][data-id="${id}"]`); await espera(300)
+    assert.equal(await ev(`document.activeElement?.name`), 'c', 'el campo, listo para escribir')
+    await ev(`(() => { const f = document.querySelector('form[data-f="cant"]'); f.c.value = '3 kg'; f.requestSubmit() })()`); await espera(900)
+    assert.equal(H.get({ clave: 'casa-123' }).compra.find((x) => x.id === id).cantidad, '3 kg')
+    assert.equal(await ev(`document.querySelector('.grupo [data-a="cant"][data-id="${id}"]').textContent`), '3 kg')
+    await foto('7b-cantidad')
   })
   await paso('marcar un producto lo deja tachado, no lo borra (y se marca en sus dos sitios)', async () => {
     const id = await ev(`document.querySelector('.item [data-a="tacha"]').dataset.id`)
