@@ -110,6 +110,10 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
 .portada h1{margin:0;font:600 24px 'Chakra Petch',sans-serif;letter-spacing:.24em}
 .portada p{margin:0;color:var(--suave);max-width:30ch}
 .portada .chips{justify-content:center}
+.portada form.clave{display:flex;gap:8px;width:100%;max-width:340px}
+.portada form.clave input{flex:1;min-width:0}
+.portada form.clave .chip{min-width:0;min-height:44px;padding:0 16px}
+.portada .mal{color:#b4442f}
 .portada .chip{min-width:120px;min-height:52px;font:600 15px 'Chakra Petch',sans-serif;letter-spacing:.06em}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%) translateY(20px);opacity:0;background:var(--tinta);color:#fff;padding:10px 14px;font-size:14px;transition:opacity .25s,transform .25s;z-index:9;max-width:90vw}
 .toast{pointer-events:none}

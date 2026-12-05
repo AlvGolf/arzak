@@ -141,7 +141,8 @@
 
   // ---------------------------------------------------------------- the screen
   function portada() {
-    if (!CLAVE) return `<div class="portada">${LOGO}<h1>ARZAK</h1><p>Para usar la app, abre en este móvil el enlace con la clave de casa.</p></div>`
+    // The app on the home screen keeps its own storage (iPhone) and has no address bar: the link is pasted here.
+    if (!CLAVE) return `<div class="portada">${LOGO}<h1>ARZAK</h1><p>Pega aquí el enlace con la clave de casa (cópialo del mensaje donde lo tengas).</p><form class="clave" data-f="clave"><input name="k" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega el enlace" aria-label="Enlace con la clave de casa"><button class="chip" type="submit">Entrar</button></form>${est.claveMal ? '<p class="mal">Ese enlace no lleva la clave: cópialo entero.</p>' : ''}</div>`
     if (!est.yo || (nombres().length && !nombres().includes(est.yo))) return `<div class="portada">${LOGO}<h1>ARZAK</h1><p>El menú de la semana y la compra de casa. ¿Quién eres?</p><div class="chips">${nombres().length ? nombres().map((n) => `<button class="chip" data-a="yo" data-n="${esc(n)}">${esc(n)}</button>`).join('') : `<p>${est.error ? esc(est.error) : 'Leyendo…'}</p>`}</div></div>`
     return ''
   }
@@ -234,6 +235,14 @@
     el.appendChild(b)
   }
   document.addEventListener('submit', (e) => {
+    const fk = e.target.closest('form[data-f="clave"]')
+    if (fk) {
+      e.preventDefault()
+      const v = (fk.k.value || '').trim()
+      const k = (/clave=([A-Za-z0-9_-]{8,80})/.exec(v) || /^([A-Za-z0-9_-]{8,80})$/.exec(v) || [])[1]
+      if (k) { guarda('arzak-clave', k); location.reload() } else { est.claveMal = true; pinta() }
+      return
+    }
     const fr = e.target.closest('form[data-f="resp"]')
     if (fr) { e.preventDefault(); const v = (fr.r.value || '').trim(); if (v) { fr.r.value = ''; enviar('respuesta', { i: +fr.dataset.i, r: v }).then((ok) => ok && aviso('Contestado: Arzak lo tendrá en cuenta')) } return }
     const f = e.target.closest('form[data-f="anadir"]')

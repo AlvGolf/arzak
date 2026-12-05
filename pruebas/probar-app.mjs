@@ -65,8 +65,18 @@ try {
   await paso('sin clave, pide abrir el enlace', async () => {
     await cdp('Page.navigate', { url: `http://127.0.0.1:${PUERTO}/` }); await espera(2500)
     await espera(1500)
-    assert.match(await texto('.portada'), /abre en este móvil el enlace con la clave/)
+    assert.match(await texto('.portada'), /Pega aquí el enlace con la clave de casa/)
     await foto('1-sin-clave')
+  })
+  // The app on the iPhone home screen has its own storage and no address bar (5 Dec): the link is pasted.
+  await paso('instalada sin clave: un enlace sin clave avisa; el enlace pegado entra y pregunta quién eres', async () => {
+    const pega = async (t) => { await ev(`(() => { const i = document.querySelector('.portada input'); i.focus(); i.value = '' })()`); await cdp('Input.insertText', { text: t }); await ev(`document.querySelector('form.clave button').click()`); await espera(2500) }
+    await pega(`http://127.0.0.1:${PUERTO}/`)
+    assert.match(await texto('.portada'), /no lleva la clave/)
+    await pega(`http://127.0.0.1:${PUERTO}/#clave=casa-123`)
+    assert.match(await texto('.portada'), /¿Quién eres\?/)
+    await foto('1b-pegada')
+    await ev(`localStorage.clear()`)
   })
   await paso('con el enlace: la clave se guarda, sale de la dirección y pregunta quién eres', async () => {
     await cdp('Page.navigate', { url: `http://127.0.0.1:${PUERTO}/#clave=casa-123` }); await espera(2500)
