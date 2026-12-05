@@ -151,3 +151,11 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
 .nota-extra form{flex-direction:column;align-items:stretch}
 .nota-extra textarea{resize:vertical;min-height:64px}
 .nota-extra form button{align-self:flex-end;min-height:42px;padding:0 16px}
+/* «Cambiar cenas»: a mode button; only inside it the cards can be dragged (and only there the page stops panning on them) */
+.editar-barra{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;margin:2px 0 8px}
+.editar-barra .ayuda{padding:0;margin:0;flex:1}
+.editar{flex:none;border:1px solid var(--tinta);background:#fff;color:var(--tinta);min-height:40px;padding:0 14px;font:600 12px 'Chakra Petch',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.editar.si{background:var(--oro);border-color:var(--oro);color:#fff}
+.rejilla.editando .dia{touch-action:none;border-style:dashed;border-color:var(--oro);cursor:grab}
+.dia.movida{background:#fffaf0}
+.dia.movida .et{color:var(--oro)}

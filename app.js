@@ -29,7 +29,7 @@
   }
   const LOGO = '<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86" fill="none" stroke="#b8892c" stroke-width="10"/><path d="M60 128 A 52 52 0 0 1 120 50" fill="none" stroke="#13241f" stroke-width="16" stroke-linecap="round"/><circle cx="138" cy="66" r="9" fill="#b8892c"/><circle cx="150" cy="86" r="6" fill="#b8892c"/></svg>'
 
-  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, vistaCompra: lee('arzak-vista-compra') === 'pasillo' ? 'pasillo' : 'plato', avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
+  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, editando: false, orden: null, vistaCompra: lee('arzak-vista-compra') === 'pasillo' ? 'pasillo' : 'plato', avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
 
   // ---------------------------------------------------------------- the sheet's script
   async function leerHoja() {
@@ -105,14 +105,16 @@
   // ---------------------------------------------------------------- the menu: the fridge
   function menu() {
     const s = est.datos.semana, e = est.datos.estado || {}, ds = dias(), cambios = e.cambios || {}, resp = e.resp || {}
+    // In «Cambiar cenas» mode the dinners move between the cards here, and go to Arzak together on «Hecho».
+    const orden = est.editando ? est.orden : ds.map((_, i) => i)
     return `${s.resumen ? `<p class="resumen">${esc(s.resumen)}</p>` : ''}
-      <div class="rejilla" id="puerta">${ds.map((d, i) => `<button class="dia${d.f === hoy() ? ' hoy' : ''}${cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? ' pedido' : ''}" data-i="${i}" aria-label="${esc(cap(nombreDia(d.f)))}: ${esc(txt(d.cena))}">
-        <div class="cd"><div><div class="nd">${esc(nombreDia(d.f))}</div><div class="num">${fecha(d.f).getUTCDate()}</div></div>${mini(d, i)}</div>
+      <div class="editar-barra"><p class="ayuda">${est.editando ? 'Arrastra una ficha sobre otra para cambiar sus cenas. Al terminar, pulsa Hecho.' : 'Toca un día para ver sus recetas.'}</p><button class="editar${est.editando ? ' si' : ''}" data-a="editar" aria-pressed="${est.editando}">${est.editando ? 'Hecho' : 'Cambiar cenas'}</button></div>
+      <div class="rejilla${est.editando ? ' editando' : ''}" id="puerta">${ds.map((d, i) => { const cena = ds[orden[i]].cena, dd = { ...d, cena }, movida = orden[i] !== i; return `<button class="dia${d.f === hoy() ? ' hoy' : ''}${movida ? ' movida' : ''}${cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? ' pedido' : ''}" data-a="dia" data-i="${i}" aria-label="${esc(cap(nombreDia(d.f)))}: ${esc(txt(cena))}">
+        <div class="cd"><div><div class="nd">${esc(nombreDia(d.f))}</div><div class="num">${fecha(d.f).getUTCDate()}</div></div>${mini(dd, i)}</div>
         ${deCuatro(d) /* weekends and holidays at home, the four of you: lunch and dinner; school days, only dinner (5 Dec) */
-          ? `${d.fest ? '<div class="et">festivo</div>' : ''}<div class="cl"><span>Comida</span>${esc(txt(d.comida))}</div><div class="cl"><span>Cena</span>${esc(txt(d.cena))}</div>`
-          : `<div class="cn">${esc(txt(d.cena))}</div>`}
-        ${cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? '<div class="et">cambio pedido a Arzak</div>' : ''}</button>`).join('')}</div>
-      <p class="ayuda">Toca un día para ver sus recetas. Para cambiar dos cenas, mantén el dedo quieto sobre un día hasta que se levante y llévalo sobre el otro.</p>
+          ? `${d.fest ? '<div class="et">festivo</div>' : ''}<div class="cl"><span>Comida</span>${esc(txt(d.comida))}</div><div class="cl"><span>Cena</span>${esc(txt(cena))}</div>`
+          : `<div class="cn">${esc(txt(cena))}</div>`}
+        ${movida ? `<div class="et">antes, la del ${esc(nombreDia(ds[orden[i]].f))}</div>` : cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? '<div class="et">cambio pedido a Arzak</div>' : ''}</button>` }).join('')}</div>
       ${/* Answered: struck through with its answer, and still open to change (5 Dec, Sonia). */ (s.preguntas || []).map((q, i) => `<div class="pregunta${resp[i] ? ' hecha' : ''}"><span class="q">${esc(q)}</span>${resp[i] ? `<p class="dicho">${ICO.ok}Contestada: «${esc(resp[i])}»</p>` : ''}<div class="resp">${['Sí', 'No'].map((r) => `<button data-a="resp" data-i="${i}" data-r="${r}" aria-pressed="${plano(resp[i]) === plano(r)}">${r}</button>`).join('')}</div><form data-f="resp" data-i="${i}"><input name="r" placeholder="${resp[i] ? 'Cambiar la respuesta' : 'O escribe la respuesta'}" autocomplete="off" enterkeyhint="send"><button type="submit">Enviar</button></form></div>`).join('')}
       <div class="pregunta nota-extra"><span class="q">¿Algo más que deba saber Arzak?</span>${(e.notas || []).map((n) => `<p class="dicho">${ICO.ok}${esc(n.por ? `${n.por}: ` : '')}«${esc(n.texto)}»</p>`).join('')}<form data-f="nota"><textarea name="t" rows="2" placeholder="Cualquier cosa importante: «el jueves viene la abuela», «hay pollo que gastar»…"></textarea><button type="submit">Enviar a Arzak</button></form></div>
       ${e.aprobado ? `<div class="aprobado"><small>Aprobada por ${esc(e.aprobado.por)}</small>La compra está lista</div>` : '<button class="aprobar" data-a="aprobar">Aprobar la semana</button>'}
@@ -178,9 +180,9 @@
         <button class="act${est.gira || est.cargando ? ' gira' : ''}" data-a="act" aria-label="Actualizar">${ICO.act}<span>Actualizar</span></button></header>
       <main class="cuerpo" id="cuerpo">${est.error ? `<p class="aviso mal">${esc(est.error)}</p>` : ''}${!s ? `<p class="aviso">${est.cargando ? 'Leyendo la semana…' : 'Arzak todavía no ha dejado ninguna semana. Llega el viernes por la tarde.'}</p>` : est.vista === 'compra' ? compra() : menu()}</main>
       <nav class="tabs">${[['menu', 'Menú', ICO.menu], ['compra', 'Compra', ICO.compra]].map(([v, t, ic]) => `<button class="tab" data-a="vista" data-v="${v}" aria-pressed="${est.vista === v}">${ic}${t}</button>`).join('')}</nav>
-      <div class="velo${hojaK || est.hojaDia !== null || est.cambio || est.tambien ? ' ver' : ''}" data-a="${est.tambien ? 'cierraTambien' : est.cambio ? 'cambiaNo' : hojaK ? 'cierra' : 'cierraDia'}"></div>
+      <div class="velo${hojaK || est.hojaDia !== null || est.cambio || est.tambien ? ' ver' : ''}" data-a="${est.tambien ? 'cierraTambien' : est.cambio ? 'cambiaSeguir' : hojaK ? 'cierra' : 'cierraDia'}"></div>
       <section class="hoja tambien-hoja${est.tambien ? ' ver' : ''}" role="dialog" aria-label="También para">${est.tambien ? `<b>${esc(est.tambien.cosa)}</b><div class="meta" style="margin-top:2px">También para:</div><ul>${est.tambien.platos.map((p) => `<li>${esc(p)}</li>`).join('')}</ul><div class="chips"><button class="chip" data-a="cierraTambien">Cerrar</button></div>` : ''}</section>
-      <section class="hoja${est.cambio && s ? ' ver' : ''}" role="dialog" aria-label="Cambiar dos cenas">${est.cambio && s ? (() => { const ds = dias(), A = ds[est.cambio.a], B = ds[est.cambio.b]; return `<b>¿Cambiar estas dos cenas?</b><div class="meta" style="margin-top:6px">${esc(cap(nombreDia(A.f)))} ${fecha(A.f).getUTCDate()}: ${esc(txt(A.cena))}<br>${esc(cap(nombreDia(B.f)))} ${fecha(B.f).getUTCDate()}: ${esc(txt(B.cena))}</div><p class="meta">Se lo pido a Arzak, que rehace la semana con el cambio.</p><div class="chips"><button class="chip si" data-a="cambiaSi">Sí, cambiarlas</button><button class="chip" data-a="cambiaNo">Cancelar</button></div>` })() : ''}</section>
+      <section class="hoja${est.cambio && s ? ' ver' : ''}" role="dialog" aria-label="Cambiar cenas">${est.cambio && s ? `<b>¿Pedir a Arzak estos cambios?</b><div class="meta" style="margin-top:6px">${movidas().map((m) => `${esc(cap(nombreDia(m.f)))} ${fecha(m.f).getUTCDate()}: ${esc(txt(m.cena))}`).join('<br>')}</div><p class="meta">Arzak rehace la semana con estas cenas y os avisa.</p><div class="chips"><button class="chip si" data-a="cambiaSi">Sí, pedírselo</button><button class="chip" data-a="cambiaSeguir">Seguir cambiando</button><button class="chip" data-a="cambiaNo">Descartar</button></div>` : ''}</section>
       <section class="hoja dia-abierto${est.hojaDia !== null && !hojaK ? ' ver' : ''}" role="dialog" aria-label="El día, con sus recetas">${est.hojaDia !== null && s ? diaAbierto(est.hojaDia) : ''}</section>
       <section class="hoja${hojaK ? ' ver' : ''}" role="dialog" aria-label="Pedir un cambio"><b>Pedir un cambio</b><div class="meta" style="margin-top:2px">${dHoja ? esc(`${cap(nombreDia(hf))}, ${hc}: ${txt(dHoja[hc])}`) : ''}</div>
         <div class="chips">${CHIPS.map((c) => `<button class="chip" data-a="chip" data-c="${esc(c)}" aria-pressed="${est.chip === c}">${esc(c)}</button>`).join('')}</div>
@@ -191,53 +193,57 @@
   }
 
   /**
-   * Hold a day still until it lifts (half a second), then drag it onto another: their dinners swap, after a «¿seguro?».
-   * A plain swipe scrolls the page and never moves a card; a touch opens the day (5 Dec: swipes were swapping
-   * dinners by accident, and with every card under the finger the page could not scroll).
+   * «Cambiar cenas» (his idea, 5 Dec): the cards only move while that mode is on. Out of it they are plain buttons and
+   * the page scrolls like any other (the hold-to-lift gesture froze the scroll whenever a finger paused). In the mode a
+   * card follows the finger at once; dropped on another, their dinners swap on screen; near the top or bottom edge the
+   * page scrolls by itself, so Monday can reach Sunday. «Hecho» asks once and sends every moved dinner together.
    */
+  const movidas = () => { const ds = dias(); return (est.orden || []).map((o, i) => (o !== i ? { f: ds[i].f, cena: ds[o].cena, de: ds[o].f } : null)).filter(Boolean) }
   let tragaClic = 0
   document.addEventListener('click', (e) => { if (Date.now() - tragaClic < 450) { e.stopPropagation(); e.preventDefault() } }, true)
   function arrastre() {
     const p = $('puerta')
-    if (!p) return
-    let origen = null, destino = null, x0 = 0, y0 = 0, movio = false, listo = false, tLargo = null, fuera = false
-    const suelta = () => { clearTimeout(tLargo); origen = destino = null; movio = listo = fuera = false }
-    // While a card is lifted the page must not scroll: the only touchmove we cancel.
-    p.addEventListener('touchmove', (e) => { if (listo) e.preventDefault() }, { passive: false })
-    p.addEventListener('contextmenu', (e) => e.preventDefault())
-    p.addEventListener('pointerdown', (e) => {
-      const n = e.target.closest('.dia'); if (!n) return
-      origen = n; x0 = e.clientX; y0 = e.clientY; movio = listo = fuera = false
-      clearTimeout(tLargo)
-      tLargo = setTimeout(() => { if (!origen || fuera) return; listo = true; origen.classList.add('arrastra'); try { origen.setPointerCapture(e.pointerId) } catch {} try { navigator.vibrate?.(15) } catch {} }, 450)
-    })
-    p.addEventListener('pointermove', (e) => {
-      if (!origen) return
-      if (!listo) { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 8) { fuera = true; clearTimeout(tLargo) } return }
-      if (!movio && Math.hypot(e.clientX - x0, e.clientY - y0) > 6) movio = true
-      if (!movio) return
-      origen.style.translate = `${e.clientX - x0}px ${e.clientY - y0}px`
+    if (!p || !est.editando) return
+    let origen = null, destino = null, x0 = 0, y0 = 0, top0 = 0, movio = false, rueda = null, ultimo = null
+    const cuerpo = $('cuerpo')
+    const parar = () => { cancelAnimationFrame(rueda); rueda = null }
+    const sigue = () => {
+      if (!origen || !ultimo) return parar()
+      const y = ultimo.clientY, h = window.innerHeight, v = y < 140 ? -Math.ceil((140 - y) / 10) : y > h - 160 ? Math.ceil((y - (h - 160)) / 10) : 0
+      if (v) { cuerpo.scrollTop += v; mover(ultimo) }
+      rueda = requestAnimationFrame(sigue)
+    }
+    const mover = (e) => {
+      origen.style.translate = `${e.clientX - x0}px ${e.clientY - y0 + (cuerpo.scrollTop - top0)}px`
       origen.style.pointerEvents = 'none'
       const bajo = document.elementFromPoint(e.clientX, e.clientY)?.closest('.dia')
       origen.style.pointerEvents = ''
       if (destino && destino !== bajo) destino.classList.remove('destino')
       destino = bajo && bajo !== origen ? bajo : null
       if (destino) destino.classList.add('destino')
+    }
+    p.addEventListener('contextmenu', (e) => e.preventDefault())
+    p.addEventListener('pointerdown', (e) => {
+      const n = e.target.closest('.dia'); if (!n) return
+      origen = n; x0 = e.clientX; y0 = e.clientY; top0 = cuerpo.scrollTop; movio = false; ultimo = e
+      try { n.setPointerCapture(e.pointerId) } catch {}
+    })
+    p.addEventListener('pointermove', (e) => {
+      if (!origen) return
+      ultimo = e
+      if (!movio && Math.hypot(e.clientX - x0, e.clientY - y0) > 6) { movio = true; origen.classList.add('arrastra'); rueda = requestAnimationFrame(sigue) }
+      if (movio) mover(e)
     })
     const fin = () => {
       if (!origen) return
-      const a = +origen.dataset.i, b = destino ? +destino.dataset.i : null
-      const eraLargo = listo, scroll = fuera, arrastro = movio
-      suelta()
-      // The click the finger's release sends next would land on the veil and close the «¿seguro?»: swallowed.
-      if (eraLargo) tragaClic = Date.now()
-      if (eraLargo && arrastro && b !== null) { est.cambio = { a, b }; return pinta() }
-      if (!eraLargo && !scroll) est.hojaDia = a
+      const a = +origen.dataset.i, b = destino ? +destino.dataset.i : null, arrastro = movio
+      origen = destino = null; movio = false; parar()
+      tragaClic = Date.now()
+      if (arrastro && b !== null && b !== a) { const o = [...est.orden]; [o[a], o[b]] = [o[b], o[a]]; est.orden = o; try { navigator.vibrate?.(12) } catch {} }
       pinta()
     }
     p.addEventListener('pointerup', fin)
-    // The browser took the gesture for a scroll: nothing moves, nothing opens.
-    p.addEventListener('pointercancel', () => { if (origen) { suelta(); pinta() } })
+    p.addEventListener('pointercancel', fin)
   }
 
   // ---------------------------------------------------------------- what you touch
@@ -256,8 +262,23 @@
     if (a === 'envia') { const v = ($('cambio')?.value || '').trim(); if (!v) return aviso('Escribe qué cambiarías'); const k = est.hoja; est.hoja = null; pinta(); if (await enviar('cambio', { k, texto: v })) aviso('Pedido a Arzak: te vuelve en unos minutos'); return }
     // Marked at once (the sheet takes seconds to answer: with no mark, it looked as if nothing happened, 5 Dec).
     if (a === 'resp') { const i = +el.dataset.i, r = el.dataset.r; const e = (est.datos.estado = est.datos.estado || {}); e.resp = { ...(e.resp || {}), [i]: r }; pinta(); if (await enviar('respuesta', { i, r })) aviso(`Contestado: ${r}. Arzak lo tendrá en cuenta`); return }
-    if (a === 'cambiaSi') { const w = est.cambio; est.cambio = null; pinta(); if (!w) return; const ds = dias(); if (await enviar('cambio', { k: clave(ds[w.a].f, 'cena'), texto: `Cambiar esta cena con la del ${nombreDia(ds[w.b].f)} ${fecha(ds[w.b].f).getUTCDate()}` })) aviso(`Pedido a Arzak: cambiar las cenas del ${nombreDia(ds[w.a].f)} y el ${nombreDia(ds[w.b].f)}`); return }
-    if (a === 'cambiaNo') { est.cambio = null; return pinta() }
+    // «Cambiar cenas»: on, the cards can be dragged; «Hecho» with nothing moved just leaves; with moves, asks once.
+    if (a === 'editar') {
+      if (!est.editando) { est.editando = true; est.orden = dias().map((_, i) => i); return pinta() }
+      if (!movidas().length) { est.editando = false; est.orden = null; return pinta() }
+      est.cambio = true; return pinta()
+    }
+    if (a === 'dia') { if (!est.editando) { est.hojaDia = +el.dataset.i; pinta() } return }
+    if (a === 'cambiaSeguir') { est.cambio = null; return pinta() }
+    if (a === 'cambiaNo') { est.cambio = null; est.editando = false; est.orden = null; return pinta() }
+    if (a === 'cambiaSi') {
+      const ms = movidas()
+      est.cambio = null; est.editando = false; est.orden = null; pinta()
+      let ok = true
+      for (const m of ms) ok = (await enviar('cambio', { k: clave(m.f, 'cena'), texto: `Poner aquí la cena del ${nombreDia(m.de)} ${fecha(m.de).getUTCDate()}: «${txt(m.cena)}»` })) && ok
+      if (ok) aviso(ms.length === 2 ? `Pedido a Arzak: cambiar las cenas del ${nombreDia(ms[0].f)} y el ${nombreDia(ms[1].f)}` : `Pedido a Arzak: ${ms.length} cenas cambiadas de día`)
+      return
+    }
     if (a === 'avisos') return activarAvisos()
     if (a === 'aprobar') { if (await enviar('aprobar')) aviso('Semana aprobada: la compra está lista'); return }
     if (a === 'tacha') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.tachado = !x.tachado; pinta(); return enviar('compra', { op: x.tachado ? 'tachar' : 'destachar', id: x.id }) }

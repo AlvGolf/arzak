@@ -98,29 +98,44 @@ try {
     for (const i of [1, 5, 6]) assert.equal(await ev(`[...document.querySelectorAll('.dia')[${i}].querySelectorAll('.cl span')].map(s => s.textContent).join(',')`), 'Comida,Cena', `día ${i}`)
     await foto('3-nevera')
   })
-  // 5 Dec: swiping to scroll swapped dinners by accident. A swipe scrolls and sends nothing; holding still lifts the
-  // card, and the swap waits for a «Sí, cambiarlas».
-  await paso('deslizar sobre las fichas no cambia nada; mantener, arrastrar y confirmar sí', async () => {
+  // 5 Dec: with the hold-to-lift gesture the page froze whenever a finger paused while scrolling. His idea: the cards
+  // move only in «Cambiar cenas» mode. Out of it, a swipe or a still finger moves nothing; in it, a card follows the
+  // finger at once, the swaps stay on screen, and «Hecho» asks once and sends them together.
+  await paso('fuera del modo las fichas no se mueven; con «Cambiar cenas» se arrastran y «Hecho» lo pide todo junto', async () => {
     const eventos = () => H.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.length
     const antes = eventos()
     const t = (type, x, y) => cdp('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
     await ev(`document.getElementById('cuerpo').scrollTop = 0`)
     const [ax, ay] = await centro('.dia', 2)
     await t('touchStart', ax, ay); for (let k = 1; k <= 8; k++) { await t('touchMove', ax + k * 4, ay - k * 25); await espera(16) } await t('touchEnd')
-    await espera(600)
-    assert.equal(eventos(), antes, 'un deslizamiento mandó un cambio')
-    assert.equal(await ev(`document.querySelector('.hoja.ver')`), null, 'un deslizamiento abrió algo')
+    await espera(400)
+    const [bx, by] = await centro('.dia', 2)
+    await t('touchStart', bx, by); await espera(800)
+    assert.equal(await ev(`document.querySelectorAll('.dia.arrastra').length`), 0, 'fuera del modo, un dedo quieto levantó la ficha')
+    await t('touchEnd'); await espera(400)
+    await ev(`document.querySelector('[data-a="cierraDia"].cerrar')?.click(); 1`); await espera(300)
+    assert.equal(eventos(), antes, 'fuera del modo se mandó un cambio')
+    assert.equal(await ev(`getComputedStyle(document.querySelector('.dia')).touchAction`), 'pan-y', 'fuera del modo, la página se desliza sobre las fichas')
+    await toca('[data-a="editar"]')
+    assert.equal(await ev(`document.querySelector('[data-a="editar"]').textContent`), 'Hecho')
+    assert.equal(await ev(`getComputedStyle(document.querySelector('.dia')).touchAction`), 'none')
+    const cena = (i) => ev(`document.querySelectorAll('.dia')[${i}].querySelector('.cn, .cl:last-of-type')?.textContent`)
+    const [c2, c3] = [await cena(2), await cena(3)]
     const [x1, y1] = await centro('.dia', 2), [x2, y2] = await centro('.dia', 3)
-    await t('touchStart', x1, y1); await espera(700)
-    assert.equal(await ev(`document.querySelectorAll('.dia.arrastra').length`), 1, 'no se levanta al mantener')
-    for (let k = 1; k <= 10; k++) { await t('touchMove', x1 + ((x2 - x1) * k) / 10, y1 + ((y2 - y1) * k) / 10); await espera(16) }
-    await t('touchEnd'); await espera(500)
-    assert.match(await texto('.hoja.ver'), /¿Cambiar estas dos cenas\?/)
-    assert.equal(eventos(), antes, 'cambió sin confirmar')
-    await foto('3b-confirmar')
-    await toca('[data-a="cambiaSi"]'); await espera(800)
-    const e = H.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.at(-1)
-    assert.deepEqual([e.datos.k, e.datos.texto], ['2026-12-09-cena', 'Cambiar esta cena con la del jueves 10'])
+    await t('touchStart', x1, y1); for (let k = 1; k <= 10; k++) { await t('touchMove', x1 + ((x2 - x1) * k) / 10, y1 + ((y2 - y1) * k) / 10); await espera(16) } await t('touchEnd'); await espera(500)
+    assert.deepEqual([await cena(2), await cena(3)], [c3, c2], 'las cenas cambian en pantalla')
+    assert.equal(await ev(`document.querySelectorAll('.dia.movida').length`), 2)
+    assert.equal(eventos(), antes, 'en el modo no se manda nada hasta Hecho')
+    await foto('3b-cambiando')
+    await toca('[data-a="editar"]'); await espera(400)
+    assert.match(await texto('.hoja.ver'), /¿Pedir a Arzak estos cambios\?/)
+    await foto('3c-confirmar')
+    await toca('[data-a="cambiaSi"]'); await espera(1500)
+    const evs = H.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.slice(antes)
+    assert.deepEqual(evs.map((e) => e.datos.k), ['2026-12-09-cena', '2026-12-10-cena'])
+    assert.match(evs[0].datos.texto, /^Poner aquí la cena del jueves 10: «/)
+    assert.equal(await ev(`document.querySelector('[data-a="editar"]').textContent`), 'Cambiar cenas', 'sale del modo')
+    assert.equal(await ev(`document.querySelectorAll('.dia.movida').length`), 0)
   })
   // 5 Dec: a notice on the phone when Arzak changes the menu. The phone's push service is faked inside the page.
   await paso('activar avisos: pide permiso, se suscribe con la clave pública y deja la dirección en la hoja', async () => {
