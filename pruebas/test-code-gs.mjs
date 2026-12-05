@@ -96,6 +96,22 @@ check('rehecha la semana con las preguntas en otro orden, cada respuesta sigue c
   assert.deepEqual(a.get({ clave: 'casa-123' }).estado.resp, { 2: 'Sí' }, 'el Sí, con su pregunta; la de la nevera ya no está')
 })
 
+check('avisos al móvil: cada móvil deja su dirección (sin repetir); solo el PC las lee y quita las caducadas', () => {
+  const a = cargar()
+  const sub = (n) => ({ endpoint: `https://web.push.apple.com/abc${n}xyz`, keys: { p256dh: `p${n}`, auth: `a${n}` } })
+  assert.equal(a.post({ clave: 'casa-123', accion: 'aviso', sub: sub(1), por: 'Ana' }).ok, true, 'sin semana también')
+  a.post({ clave: 'casa-123', accion: 'aviso', sub: sub(1), por: 'Ana' })
+  a.post({ clave: 'casa-123', accion: 'aviso', sub: sub(2), por: 'Luis' })
+  assert.equal(a.get({ clave: 'casa-123', que: 'avisos' }).error, 'clave', 'las direcciones, solo el PC')
+  assert.equal(a.get({ clave: 'casa-123' }).avisos, undefined, 'ni en lo que lee la app')
+  const v = a.get({ clave: 'pc-456', que: 'avisos' }).avisos
+  assert.deepEqual(v.map((x) => [x.endpoint.slice(-6), x.por]), [['bc1xyz', 'Ana'], ['bc2xyz', 'Luis']])
+  assert.match(a.post({ clave: 'casa-123', accion: 'aviso', sub: { endpoint: 'http://mal' } }).error, /sin dirección/)
+  assert.equal(a.post({ clave: 'casa-123', accion: 'avisoFuera', endpoint: sub(1).endpoint }).error, 'clave')
+  a.post({ clave: 'pc-456', accion: 'avisoFuera', endpoint: sub(1).endpoint })
+  assert.equal(a.get({ clave: 'pc-456', que: 'avisos' }).avisos.length, 1)
+})
+
 check('la compra: tachar, destachar, añadir, quitar y cambiar cantidad', () => {
   const a = cargar()
   a.post({ clave: 'pc-456', accion: 'semana', semana: SEMANA, compra: COMPRA })

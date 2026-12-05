@@ -110,6 +110,10 @@ function doGet(e) {
     const filas = eventos_().getDataRange().getValues().slice(1).filter((f) => Number(f[0]) > desde);
     return json_({ ok: true, eventos: filas.map((f) => ({ n: Number(f[0]), fecha: String(f[1]), tipo: String(f[2]), lunes: String(f[3]), datos: JSON.parse(String(f[4]) || '{}') })) });
   }
+  if (p.que === 'avisos') {
+    if (q !== 'pc') return json_({ ok: false, error: 'clave' });
+    return json_({ ok: true, avisos: leer_('avisos', []) });
+  }
   return json_(todo_());
 }
 
@@ -151,6 +155,23 @@ function actuar_(q, d) {
     const v = Number(leer_('version', 0)) + 1;
     escribir_('version', v);
     return { ok: true, version: v };
+  }
+  // Los avisos al móvil (5 dic): cada móvil que los activa deja aquí su dirección de aviso; el PC las lee para avisar
+  // cuando Arzak sube el menú, y quita las que ya no valen.
+  if (accion === 'aviso') {
+    const sub = d.sub || {};
+    const endpoint = String(sub.endpoint || '');
+    if (!/^https:\/\/[^\s]{10,700}$/.test(endpoint) || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) throw new Error('aviso sin dirección');
+    const avisos = leer_('avisos', []).filter((x) => x.endpoint !== endpoint);
+    avisos.push({ endpoint: endpoint, keys: { p256dh: limpio_(sub.keys.p256dh, 200), auth: limpio_(sub.keys.auth, 100) }, por: quienDice_(d.por, q), desde: new Date().toISOString() });
+    escribir_('avisos', avisos.slice(-10));
+    return { ok: true, avisos: avisos.length };
+  }
+  if (accion === 'avisoFuera') {
+    if (q !== 'pc') throw new Error('clave');
+    const quedan = leer_('avisos', []).filter((x) => x.endpoint !== String(d.endpoint || ''));
+    escribir_('avisos', quedan);
+    return { ok: true, avisos: quedan.length };
   }
   if (ACCIONES_CASA.indexOf(accion) < 0) throw new Error('acción desconocida');
   const semana = leer_('semana', null);

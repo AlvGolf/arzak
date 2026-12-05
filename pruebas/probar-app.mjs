@@ -10,6 +10,8 @@ import { extname, resolve } from 'node:path'
 import { hojaFalsa } from './hoja-falsa.mjs'
 
 const RAIZ = 'C:/Users/alvar/Documents/Arzak'
+// The real public key of the notices, read from the app's config (public by design).
+const AVISOS = /ARZAK_AVISOS = '([^']+)'/.exec(fs.readFileSync(new URL('../config.js', import.meta.url), 'utf8'))[1]
 const OUT = `${RAIZ}/pruebas/fotos`
 fs.mkdirSync(OUT, { recursive: true })
 const { default: WebSocket } = await import('file:///C:/Users/alvar/Documents/JARVIS/jarvis-adewaskar/node_modules/ws/wrapper.mjs')
@@ -30,7 +32,7 @@ const srv = createServer((req, res) => {
     req.on('data', (c) => (b += c))
     return req.on('end', () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(H.post(b))) })
   }
-  if (u.pathname === '/config.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(`window.ARZAK_URL = 'http://127.0.0.1:${PUERTO}/exec'`) }
+  if (u.pathname === '/config.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(`window.ARZAK_URL = 'http://127.0.0.1:${PUERTO}/exec'; window.ARZAK_AVISOS = '${AVISOS}'`) }
   const base = resolve(RAIZ)
   const f = resolve(base, '.' + (u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname)))
   if (!f.startsWith(base) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end() }
@@ -119,6 +121,19 @@ try {
     await toca('[data-a="cambiaSi"]'); await espera(800)
     const e = H.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.at(-1)
     assert.deepEqual([e.datos.k, e.datos.texto], ['2026-12-09-cena', 'Cambiar esta cena con la del jueves 10'])
+  })
+  // 5 Dec: a notice on the phone when Arzak changes the menu. The phone's push service is faked inside the page.
+  await paso('activar avisos: pide permiso, se suscribe con la clave pública y deja la dirección en la hoja', async () => {
+    await ev(`(() => {
+      Object.defineProperty(Notification, 'requestPermission', { value: async () => 'granted', configurable: true })
+      Object.defineProperty(navigator.serviceWorker, 'ready', { value: Promise.resolve({ pushManager: { getSubscription: async () => null, subscribe: async (o) => { window.__clave = o.applicationServerKey.length; return { toJSON: () => ({ endpoint: 'https://web.push.apple.com/prueba-123456', keys: { p256dh: 'p1', auth: 'a1' } }) } } } }), configurable: true })
+    })()`)
+    await toca('[data-a="avisos"]'); await espera(1200)
+    assert.equal(await ev('window.__clave'), 65, 'la clave pública, en bytes')
+    const v = H.get({ clave: 'pc-456', que: 'avisos' }).avisos
+    assert.deepEqual([v.length, v[0].endpoint, v[0].por], [1, 'https://web.push.apple.com/prueba-123456', 'Ana'])
+    assert.match(await texto('.avisos-si'), /Avisos activados en este móvil/)
+    await foto('3c-avisos')
   })
   await paso('al tocar un día se abre con los ingredientes y los pasos de cada plato', async () => {
     await toca('.dia', 1)

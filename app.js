@@ -29,7 +29,7 @@
   }
   const LOGO = '<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86" fill="none" stroke="#b8892c" stroke-width="10"/><path d="M60 128 A 52 52 0 0 1 120 50" fill="none" stroke="#13241f" stroke-width="16" stroke-linecap="round"/><circle cx="138" cy="66" r="9" fill="#b8892c"/><circle cx="150" cy="86" r="6" fill="#b8892c"/></svg>'
 
-  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null }
+  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
 
   // ---------------------------------------------------------------- the sheet's script
   async function leerHoja() {
@@ -114,7 +114,8 @@
         ${cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? '<div class="et">cambio pedido a Arzak</div>' : ''}</button>`).join('')}</div>
       <p class="ayuda">Toca un día para ver sus recetas. Para cambiar dos cenas, mantén el dedo quieto sobre un día hasta que se levante y llévalo sobre el otro.</p>
       ${(s.preguntas || []).map((q, i) => `<div class="pregunta">${esc(q)}<div class="resp">${['Sí', 'No'].map((r) => `<button data-a="resp" data-i="${i}" data-r="${r}" aria-pressed="${plano(resp[i]) === plano(r)}">${r}</button>`).join('')}</div>${resp[i] && !['si', 'no'].includes(plano(resp[i])) ?`<p class="dicho">Contestado: «${esc(resp[i])}»</p>` : ''}<form data-f="resp" data-i="${i}"><input name="r" placeholder="O escribe la respuesta" autocomplete="off" enterkeyhint="send"><button type="submit">Enviar</button></form></div>`).join('')}
-      ${e.aprobado ? `<div class="aprobado"><small>Aprobada por ${esc(e.aprobado.por)}</small>La compra está lista</div>` : '<button class="aprobar" data-a="aprobar">Aprobar la semana</button>'}`
+      ${e.aprobado ? `<div class="aprobado"><small>Aprobada por ${esc(e.aprobado.por)}</small>La compra está lista</div>` : '<button class="aprobar" data-a="aprobar">Aprobar la semana</button>'}
+      ${puedeAvisar() ? (est.avisos ? '<p class="ayuda avisos-si">Avisos activados en este móvil: te llega uno cuando Arzak cambia el menú.</p>' : '<button class="avisar" data-a="avisos">Avisarme cuando Arzak cambie el menú</button>') : ''}`
   }
   function diaAbierto(i) {
     const d = dias()[i], cambios = (est.datos.estado || {}).cambios || {}
@@ -240,10 +241,26 @@
     if (a === 'resp') { const i = +el.dataset.i, r = el.dataset.r; const e = (est.datos.estado = est.datos.estado || {}); e.resp = { ...(e.resp || {}), [i]: r }; pinta(); if (await enviar('respuesta', { i, r })) aviso(`Contestado: ${r}. Arzak lo tendrá en cuenta`); return }
     if (a === 'cambiaSi') { const w = est.cambio; est.cambio = null; pinta(); if (!w) return; const ds = dias(); if (await enviar('cambio', { k: clave(ds[w.a].f, 'cena'), texto: `Cambiar esta cena con la del ${nombreDia(ds[w.b].f)} ${fecha(ds[w.b].f).getUTCDate()}` })) aviso(`Pedido a Arzak: cambiar las cenas del ${nombreDia(ds[w.a].f)} y el ${nombreDia(ds[w.b].f)}`); return }
     if (a === 'cambiaNo') { est.cambio = null; return pinta() }
+    if (a === 'avisos') return activarAvisos()
     if (a === 'aprobar') { if (await enviar('aprobar')) aviso('Semana aprobada: la compra está lista'); return }
     if (a === 'tacha') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.tachado = !x.tachado; pinta(); return enviar('compra', { op: x.tachado ? 'tachar' : 'destachar', id: x.id }) }
     if (a === 'quita') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.quitado = true; pinta(); await enviar('compra', { op: 'quitar', id: x.id }); return deshacer(x) }
   })
+  // ---------------------------------------------------------------- the notices (5 Dec)
+  // Only where the phone can receive them (on the iPhone, the app installed on the home screen, iOS 16.4 or later).
+  function puedeAvisar() { return Boolean(window.ARZAK_AVISOS) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window }
+  const bytes = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)) }
+  async function activarAvisos() {
+    try {
+      const p = await Notification.requestPermission()
+      if (p !== 'granted') return aviso('Sin permiso para avisar: actívalo en Ajustes, Notificaciones, Arzak')
+      const reg = await navigator.serviceWorker.ready
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(window.ARZAK_AVISOS) }))
+      if (await enviar('aviso', { sub: sub.toJSON() })) { est.avisos = true; guarda('arzak-avisos', 'si'); pinta(); aviso('Avisos activados en este móvil') }
+    } catch (e) {
+      aviso(`No se han podido activar: ${String(e.message || e).slice(0, 70)}`)
+    }
+  }
   function deshacer(x) {
     aviso(`Quitado: ${x.cosa}`)
     const el = $('toast')
