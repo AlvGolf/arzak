@@ -2,4 +2,4 @@ node_modules/
 *.local.json
 pruebas/perfiles/
 pruebas/perfil-*/
-pruebas/fotos/
+pruebas/fotos*/
