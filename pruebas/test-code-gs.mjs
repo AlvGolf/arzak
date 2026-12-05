@@ -2,31 +2,12 @@
 // does (approve, change, answer, the shopping), the events the PC collects, a stale app, long JSON in chunks.
 // Uso: node pruebas/test-code-gs.mjs
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import vm from 'node:vm'
+import { hojaFalsa } from './hoja-falsa.mjs'
 
-function hojaFalsa() {
-  const hojas = new Map()
-  const hoja = (nombre) => {
-    const filas = []
-    return { filas, appendRow: (r) => filas.push(r.map((x) => x)), deleteRow: (i) => filas.splice(i - 1, 1), setFrozenRows() {}, getDataRange: () => ({ getValues: () => filas.map((r) => [...r]) }) }
-  }
-  return { hojas, ss: { getSheetByName: (n) => hojas.get(n) ?? null, insertSheet: (n) => { const h = hoja(n); hojas.set(n, h); return h } } }
-}
-function cargar(props = { CLAVE_CASA: 'casa-123', CLAVE_PC: 'pc-456', NOMBRES: 'Ana,Luis', NOMBRE_PC: 'Luis', DIARIO: 'Luis' }) {
-  const f = hojaFalsa()
-  const ctx = {
-    SpreadsheetApp: { getActiveSpreadsheet: () => f.ss },
-    ContentService: { createTextOutput: (t) => ({ t, setMimeType() { return this } }), MimeType: { JSON: 'json' } },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null }) },
-    JSON, Date, Number, String, Math, Error,
-  }
-  vm.createContext(ctx)
-  vm.runInContext(readFileSync(new URL('../apps-script/Code.gs', import.meta.url), 'utf8'), ctx)
-  const get = (p) => JSON.parse(ctx.doGet({ parameter: p }).t)
-  const post = (d) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(d) } }).t)
-  return { ctx, f, get, post }
+// One fake sheet for every test (pruebas/hoja-falsa.mjs, with its fake Drive since 5 Dec).
+function cargar(props) {
+  const h = hojaFalsa(props)
+  return { ...h, f: { hojas: h.hojas } }
 }
 let ok = 0
 const mal = []
@@ -122,6 +103,52 @@ check('una nota para Arzak: queda en el estado (con quién) y en eventos; vacía
   assert.match(a.post({ clave: 'casa-123', accion: 'nota', lunes: L, texto: '  ' }).error, /vacía/)
   a.post({ clave: 'pc-456', accion: 'semana', semana: SEMANA, compra: COMPRA })
   assert.equal(a.get({ clave: 'casa-123' }).estado.notas.length, 1, 'la misma semana rehecha conserva las notas')
+})
+
+// 5 Dec: Platos and El comparador. The PC writes them; the app reads them apart and acts on them.
+check('platos: el PC escribe el catálogo; la app lo lee aparte, cambia marcas, quita, añade y dice probar o no', () => {
+  const a = cargar()
+  const platos = { catalogo: [{ id: 'p1', nombre: 'Lentejas con verduras', estado: 'catalogo', cuando: 'comida' }], probar: [{ id: 'r1', nombre: 'Merluza a la gallega', estado: 'nueva' }] }
+  assert.equal(a.post({ clave: 'casa-123', accion: 'platos', platos }).error, 'clave', 'el catálogo lo escribe solo el PC')
+  assert.equal(a.post({ clave: 'pc-456', accion: 'platos', platos }).ok, true)
+  assert.equal(a.get({ clave: 'casa-123' }).platos, undefined, 'no va en lo de cada semana')
+  assert.equal(a.get({ clave: 'casa-123', que: 'platos' }).platos.catalogo[0].nombre, 'Lentejas con verduras')
+  let r = a.post({ clave: 'casa-123', accion: 'plato', op: 'marcas', id: 'p1', campos: { ninos: true, minutos: 45, temporada: 'invierno', cuando: 'cena?' }, por: 'Ana' })
+  assert.deepEqual([r.platos.catalogo[0].ninos, r.platos.catalogo[0].minutos, r.platos.catalogo[0].temporada, r.platos.catalogo[0].cuando], [true, 45, 'invierno', 'comida'], 'un valor que no vale no entra')
+  r = a.post({ clave: 'casa-123', accion: 'plato', op: 'quitar', id: 'p1', por: 'Ana' })
+  assert.equal(r.platos.catalogo[0].estado, 'quitado')
+  r = a.post({ clave: 'casa-123', accion: 'plato', op: 'probar', id: 'r1', por: 'Luis' })
+  assert.equal(r.platos.probar[0].estado, 'probar')
+  r = a.post({ clave: 'casa-123', accion: 'plato', op: 'anadir', nombre: 'Pollo al ajillo', por: 'Ana' })
+  assert.deepEqual(r.platos.catalogo.at(-1).nombre, 'Pollo al ajillo')
+  assert.equal(a.post({ clave: 'casa-123', accion: 'plato', op: 'marcas', id: 'nada' }).error, 'ya no está')
+  const ev = a.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.filter((e) => e.tipo === 'plato')
+  assert.deepEqual(ev.map((e) => e.datos.op), ['marcas', 'quitar', 'probar', 'anadir'])
+})
+
+check('comparador: el PC lo escribe; aceptar o no una sugerencia queda con quién; la despensa añade a la compra marcada', () => {
+  const a = cargar()
+  a.post({ clave: 'pc-456', accion: 'semana', semana: SEMANA, compra: COMPRA })
+  a.post({ clave: 'pc-456', accion: 'comparador', comparador: { sugerencias: [{ id: 's1', texto: 'Aceite en Ahorramás', ahorroMes: 1.3 }] } })
+  const r = a.post({ clave: 'casa-123', accion: 'sugerencia', id: 's1', op: 'aceptar', por: 'Ana' })
+  assert.deepEqual([r.comparador.sugerencias[0].estado, r.comparador.sugerencias[0].por], ['aceptada', 'Ana'])
+  assert.equal(a.get({ clave: 'casa-123', que: 'comparador' }).comparador.sugerencias[0].estado, 'aceptada')
+  const c = a.post({ clave: 'casa-123', accion: 'compra', lunes: L, op: 'anadir', cosa: 'Leche', seccion: 'Lácteos y huevos', origen: 'despensa', por: 'Ana' })
+  assert.equal(c.compra.find((x) => x.cosa === 'Leche').de, 'despensa')
+})
+
+check('subir ticket: la foto va a la carpeta «Arzak · tickets» de Drive; solo el PC la lee; lo que no es foto o PDF, no', () => {
+  const a = cargar()
+  const datos = Buffer.from('ticket de prueba').toString('base64')
+  const r = a.post({ clave: 'casa-123', accion: 'ticket', nombre: 'Mercadona 5 dic', mime: 'image/jpeg', datos, por: 'Ana' })
+  assert.equal(r.ok, true)
+  assert.equal(a.carpetas.get('Arzak · tickets').archivos.length, 1)
+  assert.equal(a.get({ clave: 'casa-123', que: 'ticket', id: r.ticket }).error, 'clave')
+  const t = a.get({ clave: 'pc-456', que: 'ticket', id: r.ticket })
+  assert.deepEqual([t.nombre, t.mime, Buffer.from(t.datos, 'base64').toString()], ['Mercadona 5 dic', 'image/jpeg', 'ticket de prueba'])
+  const ev = a.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.at(-1)
+  assert.deepEqual([ev.tipo, ev.datos.id, ev.datos.por], ['ticket', r.ticket, 'Ana'])
+  assert.match(a.post({ clave: 'casa-123', accion: 'ticket', mime: 'text/html', datos }).error, /foto o un PDF/)
 })
 
 check('la compra: tachar, destachar, añadir, quitar y cambiar cantidad', () => {

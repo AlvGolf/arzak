@@ -114,7 +114,28 @@ function doGet(e) {
     if (q !== 'pc') return json_({ ok: false, error: 'clave' });
     return json_({ ok: true, avisos: leer_('avisos', []) });
   }
+  if (p.que === 'platos') return json_({ ok: true, platos: leer_('platos', null) });
+  if (p.que === 'comparador') return json_({ ok: true, comparador: leer_('comparador', null) });
+  // Un ticket subido desde la app, para que el PC lo lea (solo los de su carpeta, solo con la clave del PC).
+  if (p.que === 'ticket') {
+    if (q !== 'pc') return json_({ ok: false, error: 'clave' });
+    const it = carpetaTickets_().getFiles();
+    while (it.hasNext()) {
+      const f = it.next();
+      if (f.getId() === String(p.id || '')) {
+        const b = f.getBlob();
+        return json_({ ok: true, nombre: f.getName(), mime: b.getContentType(), datos: Utilities.base64Encode(b.getBytes()) });
+      }
+    }
+    return json_({ ok: false, error: 'no está' });
+  }
   return json_(todo_());
+}
+
+/** La carpeta de los tickets en vuestro Drive, «Arzak · tickets» (se crea sola la primera vez). */
+function carpetaTickets_() {
+  const it = DriveApp.getFoldersByName('Arzak · tickets');
+  return it.hasNext() ? it.next() : DriveApp.createFolder('Arzak · tickets');
 }
 
 /** Una cosa de la compra que viene del PC: con su id fijo. */
@@ -173,6 +194,70 @@ function actuar_(q, d) {
     escribir_('avisos', quedan);
     return { ok: true, avisos: quedan.length };
   }
+  // Platos y El comparador (5 dic). El PC escribe el catálogo y el comparador; la app los lee aparte (que=platos,
+  // que=comparador) para que lo de cada semana siga ligero.
+  if (accion === 'platos' || accion === 'comparador') {
+    if (q !== 'pc') throw new Error('clave');
+    escribir_(accion, d[accion] || null);
+    return { ok: true };
+  }
+  // Lo que hacéis en Platos: cambiar las marcas de un plato, quitarlo o volverlo a poner, añadir uno, y «probar» o
+  // «no» a una recomendación. Se ve al momento en la hoja y el PC lo recoge (Arzak lo tiene en cuenta).
+  if (accion === 'plato') {
+    const p = leer_('platos', null) || { catalogo: [], probar: [] };
+    const op = String(d.op || '');
+    const id = limpio_(d.id, 40);
+    const buscar = (lista) => (p[lista] || []).find((x) => x.id === id);
+    if (op === 'marcas') {
+      const x = buscar('catalogo');
+      if (!x) return { ok: false, error: 'ya no está' };
+      const c = d.campos || {};
+      if (['comida', 'cena', 'las dos'].indexOf(c.cuando) >= 0) x.cuando = c.cuando;
+      if (typeof c.ninos === 'boolean') x.ninos = c.ninos;
+      if (Number(c.minutos) > 0) x.minutos = Math.min(600, Math.round(Number(c.minutos)));
+      if (['fácil', 'media', 'elaborada'].indexOf(c.dificultad) >= 0) x.dificultad = c.dificultad;
+      if (['todo el año', 'invierno', 'verano'].indexOf(c.temporada) >= 0) x.temporada = c.temporada;
+    } else if (op === 'quitar' || op === 'volver') {
+      const x = buscar('catalogo');
+      if (!x) return { ok: false, error: 'ya no está' };
+      x.estado = op === 'quitar' ? 'quitado' : 'catalogo';
+    } else if (op === 'probar' || op === 'no') {
+      const x = buscar('probar');
+      if (!x) return { ok: false, error: 'ya no está' };
+      x.estado = op === 'probar' ? 'probar' : 'no';
+    } else if (op === 'anadir') {
+      const nombre = limpio_(d.nombre, 90);
+      if (!nombre) throw new Error('falta el plato');
+      p.catalogo = (p.catalogo || []).concat([{ id: 'c' + Date.now().toString(36), nombre: nombre, estado: 'nuevo', por: quienDice_(d.por, q) }]);
+    } else throw new Error('operación desconocida');
+    escribir_('platos', p);
+    apuntar_('plato', '', { op: op, id: id, nombre: limpio_(d.nombre, 90), campos: d.campos || null, por: quienDice_(d.por, q) });
+    return { ok: true, platos: p };
+  }
+  // El comparador: aceptar o no una sugerencia de ahorro.
+  if (accion === 'sugerencia') {
+    const c = leer_('comparador', null);
+    const x = c && (c.sugerencias || []).find((s) => s.id === limpio_(d.id, 40));
+    if (!x) return { ok: false, error: 'ya no está' };
+    const op = String(d.op || '');
+    if (op !== 'aceptar' && op !== 'no') throw new Error('operación desconocida');
+    x.estado = op === 'aceptar' ? 'aceptada' : 'no';
+    x.por = quienDice_(d.por, q);
+    escribir_('comparador', c);
+    apuntar_('sugerencia', '', { id: x.id, op: op, por: x.por });
+    return { ok: true, comparador: c };
+  }
+  // «Subir ticket»: la foto (o el PDF) del ticket, a una carpeta de vuestro Drive; el PC la recoge y la lee.
+  if (accion === 'ticket') {
+    const b64 = String(d.datos || '');
+    const mime = String(d.mime || '');
+    if (!/^(image\/(jpeg|png|webp|heic)|application\/pdf)$/.test(mime)) throw new Error('el ticket tiene que ser una foto o un PDF');
+    if (!b64 || b64.length > 14000000) throw new Error('ticket vacío o demasiado grande');
+    const nombre = limpio_(d.nombre, 80) || ('ticket ' + new Date().toISOString().slice(0, 10));
+    const f = carpetaTickets_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, nombre));
+    apuntar_('ticket', '', { id: f.getId(), nombre: nombre, mime: mime, por: quienDice_(d.por, q) });
+    return { ok: true, ticket: f.getId() };
+  }
   if (ACCIONES_CASA.indexOf(accion) < 0) throw new Error('acción desconocida');
   const semana = leer_('semana', null);
   if (!semana) throw new Error('no hay semana');
@@ -213,7 +298,8 @@ function actuar_(q, d) {
     if (op === 'anadir') {
       const cosa = limpio_(d.cosa, 60);
       if (!cosa) throw new Error('falta la cosa');
-      compra.push({ id: 's' + Date.now().toString(36), cosa: cosa, cantidad: limpio_(d.cantidad, 30), seccion: limpio_(d.seccion, 30) || 'Otros', platos: [], de: 'casa', por: quienDice_(d.por, q), tachado: false });
+      // «Esta semana» desde la despensa del comparador: entra marcada como de la despensa (5 dic, su pregunta).
+      compra.push({ id: 's' + Date.now().toString(36), cosa: cosa, cantidad: limpio_(d.cantidad, 30), seccion: limpio_(d.seccion, 30) || 'Otros', platos: [], de: d.origen === 'despensa' ? 'despensa' : 'casa', por: quienDice_(d.por, q), tachado: false });
     } else {
       const x = compra.find((y) => y.id === String(d.id));
       if (!x) return { ok: false, error: 'ya no está', version: leer_('version', 0) };
