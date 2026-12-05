@@ -133,7 +133,7 @@
     const cant = est.editCant === x.id
       ? `<form class="cant" data-f="cant" data-id="${esc(x.id)}"><input name="c" value="${esc(x.cantidad)}" aria-label="Cantidad de ${esc(x.cosa)}" autocomplete="off" enterkeyhint="done"><button type="submit">OK</button></form>`
       : `<button class="q" data-a="cant" data-id="${esc(x.id)}" aria-label="Cambiar la cantidad de ${esc(x.cosa)}">${esc(x.cantidad) || '+ cantidad'}</button>`
-    return `<div class="item${x.tachado ? ' hecho' : ''}"><button class="caja" data-a="tacha" data-id="${esc(x.id)}" aria-label="${x.tachado ? 'Destachar' : 'Tachar'} ${esc(x.cosa)}" aria-pressed="${x.tachado}">${ICO.ok}</button><span class="n" data-a="tacha" data-id="${esc(x.id)}">${esc(x.cosa)}${x.de === 'casa' && x.por ? `<span class="por">añadido por ${esc(x.por)}</span>` : ''}${extra}</span>${cant}<button class="x" data-a="quita" data-id="${esc(x.id)}" aria-label="Quitar ${esc(x.cosa)}">×</button></div>`
+    return `<div class="item${x.tachado ? ' hecho' : ''}"><button class="caja" data-a="tacha" data-id="${esc(x.id)}" aria-label="${x.tachado ? 'Destachar' : 'Tachar'} ${esc(x.cosa)}" aria-pressed="${x.tachado}">${ICO.ok}</button><span class="nn"><span class="n" data-a="tacha" data-id="${esc(x.id)}">${esc(x.cosa)}${x.de === 'casa' && x.por ? `<span class="por">añadido por ${esc(x.por)}</span>` : ''}</span>${extra}</span>${cant}<button class="x" data-a="quita" data-id="${esc(x.id)}" aria-label="Quitar ${esc(x.cosa)}">×</button></div>`
   }
   /** The week's dishes in order (Monday lunch first), to place each product under the first dish that needs it. */
   const ordenPlatos = () => dias().flatMap((d) => ['comida', 'cena'].flatMap((c) => ((d[c] && d[c].platos) || []).map((p) => plano(p.nombre))))
@@ -141,7 +141,8 @@
     const xs = (est.datos.compra || []).filter((x) => !x.quitado)
     const h = xs.filter((x) => x.tachado).length
     // Each product once (5 Dec: carrots came out under the six dishes that use them): under the first dish of the
-    // week that needs it, with the others in a small line.
+    // week that needs it. The others, behind a gold asterisk that opens a small sheet (his pick: tapping the name
+    // keeps striking it, as in every row).
     const orden = ordenPlatos()
     const sitio = (p) => { const i = orden.indexOf(plano(p)); return i < 0 ? 1e6 : i }
     const porPlato = new Map()
@@ -152,7 +153,7 @@
     const grupos = [...porPlato].sort((a, b) => sitio(a[0]) - sitio(b[0]))
     return `<div class="lista"><p class="cuenta">${h} de ${xs.length} en el carro</p><div class="barra"><i style="width:${xs.length ? (h / xs.length) * 100 : 0}%"></i></div>
       <form class="anadir" data-f="anadir"><input name="cosa" placeholder="Añadir algo a la compra" autocomplete="off" enterkeyhint="done"><button type="submit">Añadir</button></form>
-      <h2>Por plato</h2>${grupos.map(([p, v]) => `<div class="grupo"><h3>${esc(p)}<small>${v.filter((y) => y.x.tachado).length} de ${v.length}</small></h3>${v.map((y) => fila(y.x, y.otros.length ? `<span class="tambien">también para ${esc(y.otros.join(', '))}</span>` : '')).join('')}</div>`).join('')}
+      <h2>Por plato</h2>${grupos.map(([p, v]) => `<div class="grupo"><h3>${esc(p)}<small>${v.filter((y) => y.x.tachado).length} de ${v.length}</small></h3>${v.map((y) => fila(y.x, y.otros.length ? `<button class="ast" data-a="tambien" data-id="${esc(y.x.id)}" data-p="${esc(JSON.stringify(y.otros))}" aria-label="${esc(y.x.cosa)}: también para otros ${y.otros.length} platos">*</button>` : '')).join('')}</div>`).join('')}
       <h2>Por secciones del súper</h2>${SECCIONES.map((sec) => { const v = xs.filter((x) => (SECCIONES.includes(x.seccion) ? x.seccion : 'Otros') === sec); return `<details class="seccion" data-sec="${esc(sec)}"${est.abiertas?.has(sec) ? ' open' : ''}><summary>${esc(sec)}<small>${v.filter((x) => x.tachado).length} de ${v.length}</small></summary>${v.map((x) => fila(x)).join('')}<form class="anadir" data-f="anadir" data-sec="${esc(sec)}"><input name="cosa" placeholder="Añadir en ${esc(sec.toLowerCase())}" autocomplete="off" enterkeyhint="done"><button type="submit">Añadir</button></form></details>` }).join('')}</div>`
   }
 
@@ -176,7 +177,8 @@
         <button class="act${est.gira || est.cargando ? ' gira' : ''}" data-a="act" aria-label="Actualizar">${ICO.act}<span>Actualizar</span></button></header>
       <main class="cuerpo" id="cuerpo">${est.error ? `<p class="aviso mal">${esc(est.error)}</p>` : ''}${!s ? `<p class="aviso">${est.cargando ? 'Leyendo la semana…' : 'Arzak todavía no ha dejado ninguna semana. Llega el viernes por la tarde.'}</p>` : est.vista === 'compra' ? compra() : menu()}</main>
       <nav class="tabs">${[['menu', 'Menú', ICO.menu], ['compra', 'Compra', ICO.compra]].map(([v, t, ic]) => `<button class="tab" data-a="vista" data-v="${v}" aria-pressed="${est.vista === v}">${ic}${t}</button>`).join('')}</nav>
-      <div class="velo${hojaK || est.hojaDia !== null || est.cambio ? ' ver' : ''}" data-a="${est.cambio ? 'cambiaNo' : hojaK ? 'cierra' : 'cierraDia'}"></div>
+      <div class="velo${hojaK || est.hojaDia !== null || est.cambio || est.tambien ? ' ver' : ''}" data-a="${est.tambien ? 'cierraTambien' : est.cambio ? 'cambiaNo' : hojaK ? 'cierra' : 'cierraDia'}"></div>
+      <section class="hoja tambien-hoja${est.tambien ? ' ver' : ''}" role="dialog" aria-label="También para">${est.tambien ? `<b>${esc(est.tambien.cosa)}</b><div class="meta" style="margin-top:2px">También para:</div><ul>${est.tambien.platos.map((p) => `<li>${esc(p)}</li>`).join('')}</ul><div class="chips"><button class="chip" data-a="cierraTambien">Cerrar</button></div>` : ''}</section>
       <section class="hoja${est.cambio && s ? ' ver' : ''}" role="dialog" aria-label="Cambiar dos cenas">${est.cambio && s ? (() => { const ds = dias(), A = ds[est.cambio.a], B = ds[est.cambio.b]; return `<b>¿Cambiar estas dos cenas?</b><div class="meta" style="margin-top:6px">${esc(cap(nombreDia(A.f)))} ${fecha(A.f).getUTCDate()}: ${esc(txt(A.cena))}<br>${esc(cap(nombreDia(B.f)))} ${fecha(B.f).getUTCDate()}: ${esc(txt(B.cena))}</div><p class="meta">Se lo pido a Arzak, que rehace la semana con el cambio.</p><div class="chips"><button class="chip si" data-a="cambiaSi">Sí, cambiarlas</button><button class="chip" data-a="cambiaNo">Cancelar</button></div>` })() : ''}</section>
       <section class="hoja dia-abierto${est.hojaDia !== null && !hojaK ? ' ver' : ''}" role="dialog" aria-label="El día, con sus recetas">${est.hojaDia !== null && s ? diaAbierto(est.hojaDia) : ''}</section>
       <section class="hoja${hojaK ? ' ver' : ''}" role="dialog" aria-label="Pedir un cambio"><b>Pedir un cambio</b><div class="meta" style="margin-top:2px">${dHoja ? esc(`${cap(nombreDia(hf))}, ${hc}: ${txt(dHoja[hc])}`) : ''}</div>
@@ -258,6 +260,8 @@
     if (a === 'avisos') return activarAvisos()
     if (a === 'aprobar') { if (await enviar('aprobar')) aviso('Semana aprobada: la compra está lista'); return }
     if (a === 'tacha') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.tachado = !x.tachado; pinta(); return enviar('compra', { op: x.tachado ? 'tachar' : 'destachar', id: x.id }) }
+    if (a === 'tambien') { const x = c.find((y) => y.id === el.dataset.id); let ps = []; try { ps = JSON.parse(el.dataset.p || '[]') } catch {} est.tambien = { cosa: x ? x.cosa : '', platos: ps }; return pinta() }
+    if (a === 'cierraTambien') { est.tambien = null; return pinta() }
     if (a === 'cant') { est.editCant = el.dataset.id; pinta(); const i = document.querySelector(`form[data-f="cant"][data-id="${CSS.escape(el.dataset.id)}"] input`); if (i) { i.focus(); i.select() } return }
     if (a === 'quita') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.quitado = true; pinta(); await enviar('compra', { op: 'quitar', id: x.id }); return deshacer(x) }
   })
