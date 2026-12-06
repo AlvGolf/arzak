@@ -38,6 +38,36 @@
   const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, editando: false, orden: null, platos: null, seg: 'cat', filtros: new Set(), tipos: new Set(), busca: '', plato: null, subiendo: false, comparador: null, vistaCompra: ['pasillo', 'super'].includes(lee('arzak-vista-compra')) ? lee('arzak-vista-compra') : 'plato', avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
 
   // ---------------------------------------------------------------- the sheet's script
+  // «Aplicar cambios» (6 Dec, his ask: in 15 minutes the menu was redone five or six times, one per change). A change
+  // to a meal, the dinners moved, an answer or a note for Arzak wait here, in this phone, marked «sin enviar»; the
+  // bar «Aplicar cambios» sends them all at once and Arzak redoes the week once. They are kept for their week only.
+  const PEND0 = (lunes = '') => ({ lunes, cambios: {}, resp: {}, notas: [] })
+  est.pend = (() => { try { return { ...PEND0(), ...JSON.parse(lee('arzak-pend') || '{}') } } catch { return PEND0() } })()
+  function pend() {
+    const l = (est.datos && est.datos.semana && est.datos.semana.lunes) || ''
+    if (l && est.pend.lunes !== l) { est.pend = PEND0(l); guardaPend() }
+    return est.pend
+  }
+  const guardaPend = () => guarda('arzak-pend', JSON.stringify(est.pend))
+  const nPend = () => { const p = pend(); return Object.keys(p.cambios).length + Object.keys(p.resp).length + p.notas.length }
+  const listaPend = () => {
+    const p = pend(), out = []
+    for (const [k, t] of Object.entries(p.cambios)) out.push({ tipo: 'cambio', id: k, que: `${cap(nombreDia(k.slice(0, 10)))} ${fecha(k.slice(0, 10)).getUTCDate()}, ${k.slice(11)}`, texto: t })
+    for (const [i, r] of Object.entries(p.resp)) out.push({ tipo: 'resp', id: i, que: (est.datos.semana.preguntas || [])[i] || 'Pregunta', texto: r })
+    p.notas.forEach((t, i) => out.push({ tipo: 'nota', id: String(i), que: 'Algo más para Arzak', texto: t }))
+    return out
+  }
+  async function aplicar() {
+    if (est.aplicando || !nPend()) return
+    const p = pend(), total = nPend()
+    est.aplicando = true; est.verPend = false; pinta()
+    let ok = true
+    for (const [k, texto] of Object.entries(p.cambios)) { if (!(await enviar('cambio', { k, texto }))) { ok = false; break } delete p.cambios[k]; guardaPend() }
+    if (ok) for (const [i, r] of Object.entries(p.resp)) { if (!(await enviar('respuesta', { i: +i, r }))) { ok = false; break } delete p.resp[i]; guardaPend() }
+    while (ok && p.notas.length) { if (!(await enviar('nota', { texto: p.notas[0] }))) { ok = false; break } p.notas.shift(); guardaPend() }
+    est.aplicando = false; pinta()
+    if (ok) aviso(`Enviado a Arzak: rehace el menú una vez con ${total === 1 ? 'el cambio' : `los ${total} cambios`} y os avisa`)
+  }
   async function leerHoja() {
     if (!URL_HOJA) { est.error = 'Falta la dirección de la hoja en la app.'; return pinta() }
     if (!CLAVE) return pinta()
@@ -112,30 +142,31 @@
 
   // ---------------------------------------------------------------- the menu: the fridge
   function menu() {
-    const s = est.datos.semana, e = est.datos.estado || {}, ds = dias(), cambios = e.cambios || {}, resp = e.resp || {}
+    const s = est.datos.semana, e = est.datos.estado || {}, ds = dias(), cambios = e.cambios || {}, p = pend(), resp = { ...(e.resp || {}), ...p.resp }
+    const apuntado = (d) => p.cambios[clave(d.f, 'cena')] || p.cambios[clave(d.f, 'comida')]
     // In «Cambiar cenas» mode the dinners move between the cards here, and go to Arzak together on «Hecho».
     const orden = est.editando ? est.orden : ds.map((_, i) => i)
     return `${s.resumen ? `<p class="resumen">${esc(s.resumen)}</p>` : ''}
       <div class="editar-barra"><p class="ayuda">${est.editando ? 'Arrastra una ficha sobre otra para cambiar sus cenas. Al terminar, pulsa Hecho.' : 'Toca un día para ver sus recetas.'}</p><button class="editar${est.editando ? ' si' : ''}" data-a="editar" aria-pressed="${est.editando}">${est.editando ? 'Hecho' : 'Cambiar cenas'}</button></div>
-      <div class="rejilla${est.editando ? ' editando' : ''}" id="puerta">${ds.map((d, i) => { const cena = ds[orden[i]].cena, dd = { ...d, cena }, movida = orden[i] !== i; return `<button class="dia${d.f === hoy() ? ' hoy' : ''}${movida ? ' movida' : ''}${cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? ' pedido' : ''}" data-a="dia" data-i="${i}" aria-label="${esc(cap(nombreDia(d.f)))}: ${esc(txt(cena))}">
+      <div class="rejilla${est.editando ? ' editando' : ''}" id="puerta">${ds.map((d, i) => { const cena = ds[orden[i]].cena, dd = { ...d, cena }, movida = orden[i] !== i; return `<button class="dia${d.f === hoy() ? ' hoy' : ''}${movida ? ' movida' : ''}${apuntado(d) || cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? ' pedido' : ''}" data-a="dia" data-i="${i}" aria-label="${esc(cap(nombreDia(d.f)))}: ${esc(txt(cena))}">
         <div class="cd"><div><div class="nd">${esc(nombreDia(d.f))}</div><div class="num">${fecha(d.f).getUTCDate()}</div></div>${mini(dd, i)}</div>
         ${deCuatro(d) /* weekends and holidays at home, the four of you: lunch and dinner; school days, only dinner (5 Dec) */
           ? `${d.fest ? '<div class="et">festivo</div>' : ''}<div class="cl"><span>Comida</span>${esc(txt(d.comida))}</div><div class="cl"><span>Cena</span>${esc(txt(cena))}</div>`
           : `<div class="cn">${esc(txt(cena))}</div>`}
-        ${movida ? `<div class="et">antes, la del ${esc(nombreDia(ds[orden[i]].f))}</div>` : cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? '<div class="et">cambio pedido a Arzak</div>' : ''}</button>` }).join('')}</div>
-      <div class="preguntas">${/* Answered: struck through with its answer, and still open to change (5 Dec, asked from home). */ (s.preguntas || []).map((q, i) => `<div class="pregunta${resp[i] ? ' hecha' : ''}"><span class="q">${esc(q)}</span>${resp[i] ? `<p class="dicho">${ICO.ok}Contestada: «${esc(resp[i])}»</p>` : ''}<div class="resp">${['Sí', 'No'].map((r) => `<button data-a="resp" data-i="${i}" data-r="${r}" aria-pressed="${plano(resp[i]) === plano(r)}">${r}</button>`).join('')}</div><form data-f="resp" data-i="${i}"><input name="r" placeholder="${resp[i] ? 'Cambiar la respuesta' : 'O escribe la respuesta'}" autocomplete="off" enterkeyhint="send"><button type="submit">Enviar</button></form></div>`).join('')}
-      <div class="pregunta nota-extra"><span class="q">¿Algo más que deba saber Arzak?</span>${(e.notas || []).map((n) => `<p class="dicho">${ICO.ok}${esc(n.por ? `${n.por}: ` : '')}«${esc(n.texto)}»</p>`).join('')}<form data-f="nota"><textarea name="t" rows="2" placeholder="Cualquier cosa importante: «el jueves viene la abuela», «hay pollo que gastar»…"></textarea><button type="submit">Enviar a Arzak</button></form></div></div>
+        ${movida ? `<div class="et">antes, la del ${esc(nombreDia(ds[orden[i]].f))}</div>` : apuntado(d) ? '<div class="et apuntado">cambio sin enviar</div>' : cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? '<div class="et">cambio pedido a Arzak</div>' : ''}</button>` }).join('')}</div>
+      <div class="preguntas">${/* Answered: struck through with its answer, and still open to change (5 Dec, asked from home). */ (s.preguntas || []).map((q, i) => `<div class="pregunta${resp[i] ? ' hecha' : ''}"><span class="q">${esc(q)}</span>${resp[i] ? `<p class="dicho">${ICO.ok}Contestada: «${esc(resp[i])}»${p.resp[i] !== undefined ? '<em class="sin">sin enviar</em>' : ''}</p>` : ''}<div class="resp">${['Sí', 'No'].map((r) => `<button data-a="resp" data-i="${i}" data-r="${r}" aria-pressed="${plano(resp[i]) === plano(r)}">${r}</button>`).join('')}</div><form data-f="resp" data-i="${i}"><input name="r" placeholder="${resp[i] ? 'Cambiar la respuesta' : 'O escribe la respuesta'}" autocomplete="off" enterkeyhint="send"><button type="submit">Apuntar</button></form></div>`).join('')}
+      <div class="pregunta nota-extra"><span class="q">¿Algo más que deba saber Arzak?</span>${(e.notas || []).map((n) => `<p class="dicho">${ICO.ok}${esc(n.por ? `${n.por}: ` : '')}«${esc(n.texto)}»</p>`).join('')}${p.notas.map((t) => `<p class="dicho">${ICO.ok}«${esc(t)}»<em class="sin">sin enviar</em></p>`).join('')}<form data-f="nota"><textarea name="t" rows="2" placeholder="Cualquier cosa importante: «el jueves viene la abuela», «hay pollo que gastar»…"></textarea><button type="submit">Apuntar</button></form></div></div>
       ${e.aprobado ? `<div class="aprobado"><small>Aprobada por ${esc(e.aprobado.por)}</small>La compra está lista</div>` : '<button class="aprobar" data-a="aprobar">Aprobar la semana</button>'}
       ${puedeAvisar() ? (est.avisos ? '<p class="ayuda avisos-si">Avisos activados en este móvil: te llega uno cuando Arzak cambia el menú.</p>' : '<button class="avisar" data-a="avisos">Avisarme cuando Arzak cambie el menú</button>') : ''}`
   }
   function diaAbierto(i) {
-    const d = dias()[i], cambios = (est.datos.estado || {}).cambios || {}
+    const d = dias()[i], cambios = (est.datos.estado || {}).cambios || {}, p = pend()
     if (!d) return ''
     return `<button class="cerrar flota" data-a="cierraDia" aria-label="Cerrar">×</button><div class="hd">${mini(d, i).replace('class="mini"', '')}<div><small>${d.fest ? 'Festivo · coméis los cuatro' : findeDe(d.f) ? 'Fin de semana' : 'Día de cole'}</small><h2>${esc(cap(nombreDia(d.f)))} ${fecha(d.f).getUTCDate()}</h2></div></div>
       ${['comida', 'cena'].map((cual) => { const c = d[cual], k = clave(d.f, cual); return `<div class="comida"><span class="t">${cual === 'comida' ? 'Comida' : 'Cena'} · ${esc(quien(d, cual))}</span>
         ${!c || !c.platos ? `<div class="plato"><h3>${esc(txt(c))}</h3><div class="meta">${c && c.fuera ? 'en el calendario · no se cocina' : esc(c && c.nota ? c.nota : '')}</div></div>` : c.platos.map((p) => `<div class="plato"><h3>${esc(p.nombre)}</h3><div class="meta">${esc([p.tipo && p.tipo !== 'otro' ? p.tipo : '', p.receta && p.receta.minutos ? p.receta.minutos + ' min' : ''].filter(Boolean).join(' · '))}</div>${p.receta && (p.receta.ingredientes || []).length ? `<div class="rec"><h4>Ingredientes</h4><ul>${p.receta.ingredientes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><h4>Pasos</h4><ol>${(p.receta.pasos || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}</div>`).join('')}
-        ${c && c.nota && c.platos ? `<p class="nota">${esc(c.nota)}</p>` : ''}${cambios[k] ? `<p class="pedido">Pedido a Arzak: «${esc(cambios[k])}»</p>` : ''}
-        <button class="lnk" data-a="hoja" data-k="${k}">${cambios[k] ? 'Cambiar lo pedido' : 'Pedir un cambio'}</button></div>` }).join('')}`
+        ${c && c.nota && c.platos ? `<p class="nota">${esc(c.nota)}</p>` : ''}${p.cambios[k] ? `<p class="pedido apuntado">Apuntado, sin enviar: «${esc(p.cambios[k])}»</p>` : cambios[k] ? `<p class="pedido">Pedido a Arzak: «${esc(cambios[k])}»</p>` : ''}
+        <button class="lnk" data-a="hoja" data-k="${k}">${p.cambios[k] ? 'Cambiar lo apuntado' : cambios[k] ? 'Cambiar lo pedido' : 'Pedir un cambio'}</button></div>` }).join('')}`
   }
 
   // ---------------------------------------------------------------- the shopping
@@ -391,16 +422,18 @@
         <div class="yo" role="group" aria-label="Quién eres">${nombres().map((n) => `<button data-a="yo" data-n="${esc(n)}" aria-pressed="${est.yo === n}">${esc(n)}</button>`).join('')}</div></div>
         <button class="act${est.gira || est.cargando ? ' gira' : ''}" data-a="act" aria-label="Actualizar">${ICO.act}<span>Actualizar</span></button></header>
       <main class="cuerpo" id="cuerpo">${est.error ? `<p class="aviso mal">${esc(est.error)}</p>` : ''}${est.vista === 'platos' ? platosVista() : est.vista === 'comparador' ? comparadorVista() : !s ? `<p class="aviso">${est.cargando ? 'Leyendo la semana…' : 'Arzak todavía no ha dejado ninguna semana. Llega el viernes por la tarde.'}</p>` : est.vista === 'compra' ? compra() : menu()}</main>
+      ${s && nPend() ? `<div class="aplicar-barra"><span><b>${nPend() === 1 ? 'Un cambio' : `${nPend()} cambios`}</b> sin enviar a Arzak</span><button class="chip" data-a="verPend">Ver</button><button class="chip si" data-a="aplicar"${est.aplicando ? ' disabled' : ''}>${est.aplicando ? 'Enviando…' : 'Aplicar cambios'}</button></div>` : ''}
       <nav class="tabs">${[['menu', 'Menú', ICO.menu], ['compra', 'Compra', ICO.compra], ['platos', 'Platos', ICO.platos], ['comparador', 'Comparador', ICO.comparador]].map(([v, t, ic]) => `<button class="tab" data-a="vista" data-v="${v}" aria-pressed="${est.vista === v}">${ic}${t}</button>`).join('')}</nav>
-      <div class="velo${hojaK || est.hojaDia !== null || est.cambio || est.tambien || est.plato ? ' ver' : ''}" data-a="${est.plato ? 'cierraPlato' : est.tambien ? 'cierraTambien' : est.cambio ? 'cambiaSeguir' : hojaK ? 'cierra' : 'cierraDia'}"></div>
+      <div class="velo${hojaK || est.hojaDia !== null || est.cambio || est.tambien || est.plato || est.verPend ? ' ver' : ''}" data-a="${est.verPend ? 'cierraPend' : est.plato ? 'cierraPlato' : est.tambien ? 'cierraTambien' : est.cambio ? 'cambiaSeguir' : hojaK ? 'cierra' : 'cierraDia'}"></div>
       <section class="hoja tambien-hoja${est.tambien ? ' ver' : ''}" role="dialog" aria-label="También para">${est.tambien ? `<b>${esc(est.tambien.cosa)}</b><div class="meta" style="margin-top:2px">También para:</div><ul>${est.tambien.platos.map((p) => `<li>${esc(p)}</li>`).join('')}</ul><div class="chips"><button class="chip" data-a="cierraTambien">Cerrar</button></div>` : ''}</section>
-      <section class="hoja${est.cambio && s ? ' ver' : ''}" role="dialog" aria-label="Cambiar cenas">${est.cambio && s ? `<b>¿Pedir a Arzak estos cambios?</b><div class="meta" style="margin-top:6px">${movidas().map((m) => `${esc(cap(nombreDia(m.f)))} ${fecha(m.f).getUTCDate()}: ${esc(txt(m.cena))}`).join('<br>')}</div><p class="meta">Arzak rehace la semana con estas cenas y os avisa.</p><div class="chips"><button class="chip si" data-a="cambiaSi">Sí, pedírselo</button><button class="chip" data-a="cambiaSeguir">Seguir cambiando</button><button class="chip" data-a="cambiaNo">Descartar</button></div>` : ''}</section>
+      <section class="hoja${est.cambio && s ? ' ver' : ''}" role="dialog" aria-label="Cambiar cenas">${est.cambio && s ? `<b>¿Apuntar estos cambios?</b><div class="meta" style="margin-top:6px">${movidas().map((m) => `${esc(cap(nombreDia(m.f)))} ${fecha(m.f).getUTCDate()}: ${esc(txt(m.cena))}`).join('<br>')}</div><p class="meta">Van a Arzak con los demás al pulsar «Aplicar cambios».</p><div class="chips"><button class="chip si" data-a="cambiaSi">Sí, apuntarlos</button><button class="chip" data-a="cambiaSeguir">Seguir cambiando</button><button class="chip" data-a="cambiaNo">Descartar</button></div>` : ''}</section>
+      <section class="hoja pend-hoja${est.verPend && s ? ' ver' : ''}" role="dialog" aria-label="Cambios sin enviar">${est.verPend && s ? `<b>Sin enviar a Arzak</b><p class="meta">Al aplicar, Arzak rehace la semana una sola vez con todo esto.</p><ul class="pend">${listaPend().map((x) => `<li><span><small>${esc(x.que)}</small>«${esc(x.texto)}»</span><button class="x" data-a="quitaPend" data-t="${x.tipo}" data-id="${esc(x.id)}" aria-label="Quitar">×</button></li>`).join('')}</ul><div class="chips"><button class="chip si" data-a="aplicar">Aplicar cambios</button><button class="chip" data-a="cierraPend">Seguir</button><button class="chip quitar" data-a="vaciaPend">Descartar todo</button></div>` : ''}</section>
       <section class="hoja plato-abierto${est.plato ? ' ver' : ''}" role="dialog" aria-label="El plato, con su receta">${est.plato ? fichaPlato() : ''}</section>
       <section class="hoja dia-abierto${est.hojaDia !== null && !hojaK ? ' ver' : ''}" role="dialog" aria-label="El día, con sus recetas">${est.hojaDia !== null && s ? diaAbierto(est.hojaDia) : ''}</section>
       <section class="hoja${hojaK ? ' ver' : ''}" role="dialog" aria-label="Pedir un cambio"><b>Pedir un cambio</b><div class="meta" style="margin-top:2px">${dHoja ? esc(`${cap(nombreDia(hf))}, ${hc}: ${txt(dHoja[hc])}`) : ''}</div>
         <div class="chips">${CHIPS.map((c) => `<button class="chip" data-a="chip" data-c="${esc(c)}" aria-pressed="${est.chip === c}">${esc(c)}</button>`).join('')}</div>
-        <textarea id="cambio" rows="2" placeholder="O escríbelo: «mejor pasta», «el jueves cenamos fuera»">${esc(hojaK ? ((est.datos?.estado?.cambios || {})[hojaK] || est.chip || '') : '')}</textarea>
-        <div class="chips"><button class="chip si" data-a="envia">Enviar a Arzak</button><button class="chip" data-a="cierra">Cancelar</button></div></section>`
+        <textarea id="cambio" rows="2" placeholder="O escríbelo: «mejor pasta», «el jueves cenamos fuera»">${esc(hojaK ? (est.pend.cambios[hojaK] || (est.datos?.estado?.cambios || {})[hojaK] || est.chip || '') : '')}</textarea>
+        <div class="chips"><button class="chip si" data-a="envia">Apuntar el cambio</button><button class="chip" data-a="cierra">Cancelar</button></div></section>`
     if ($('cuerpo')) $('cuerpo').scrollTop = top
     if (s && est.vista === 'menu') arrastre()
   }
@@ -472,9 +505,9 @@
     if (a === 'hoja') { est.hoja = el.dataset.k; est.chip = null; return pinta() }
     if (a === 'cierra') { est.hoja = null; return pinta() }
     if (a === 'chip') { est.chip = el.dataset.c; const t = $('cambio'); if (t) t.value = el.dataset.c; document.querySelectorAll('[data-a="chip"]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.c === est.chip))); return }
-    if (a === 'envia') { const v = ($('cambio')?.value || '').trim(); if (!v) return aviso('Escribe qué cambiarías'); const k = est.hoja; est.hoja = null; pinta(); if (await enviar('cambio', { k, texto: v })) aviso('Pedido a Arzak: te vuelve en unos minutos'); return }
+    if (a === 'envia') { const v = ($('cambio')?.value || '').trim(); if (!v) return aviso('Escribe qué cambiarías'); pend().cambios[est.hoja] = v.slice(0, 300); guardaPend(); est.hoja = null; pinta(); return aviso('Apuntado. Cuando tengas todos, pulsa «Aplicar cambios»') }
     // Marked at once (the sheet takes seconds to answer: with no mark, it looked as if nothing happened, 5 Dec).
-    if (a === 'resp') { const i = +el.dataset.i, r = el.dataset.r; const e = (est.datos.estado = est.datos.estado || {}); e.resp = { ...(e.resp || {}), [i]: r }; pinta(); if (await enviar('respuesta', { i, r })) aviso(`Contestado: ${r}. Arzak lo tendrá en cuenta`); return }
+    if (a === 'resp') { pend().resp[+el.dataset.i] = el.dataset.r; guardaPend(); pinta(); return aviso(`Apuntado: ${el.dataset.r}. Va a Arzak al pulsar «Aplicar cambios»`) }
     // «Cambiar cenas»: on, the cards can be dragged; «Hecho» with nothing moved just leaves; with moves, asks once.
     if (a === 'editar') {
       if (!est.editando) { est.editando = true; est.orden = dias().map((_, i) => i); return pinta() }
@@ -487,12 +520,17 @@
     if (a === 'cambiaSi') {
       const ms = movidas()
       est.cambio = null; est.editando = false; est.orden = null; pinta()
-      let ok = true
-      for (const m of ms) ok = (await enviar('cambio', { k: clave(m.f, 'cena'), texto: `Poner aquí la cena del ${nombreDia(m.de)} ${fecha(m.de).getUTCDate()}: «${txt(m.cena)}»` })) && ok
-      if (ok) aviso(ms.length === 2 ? `Pedido a Arzak: cambiar las cenas del ${nombreDia(ms[0].f)} y el ${nombreDia(ms[1].f)}` : `Pedido a Arzak: ${ms.length} cenas cambiadas de día`)
-      return
+      for (const m of ms) pend().cambios[clave(m.f, 'cena')] = `Poner aquí la cena del ${nombreDia(m.de)} ${fecha(m.de).getUTCDate()}: «${txt(m.cena)}»`
+      guardaPend(); pinta()
+      return aviso(ms.length === 2 ? `Apuntado: cambiar las cenas del ${nombreDia(ms[0].f)} y el ${nombreDia(ms[1].f)}` : `Apuntado: ${ms.length} cenas cambiadas de día`)
     }
     if (a === 'avisos') return activarAvisos()
+    if (a === 'aplicar') return aplicar()
+    if (a === 'verPend') { est.verPend = true; return pinta() }
+    if (a === 'cierraPend') { est.verPend = false; return pinta() }
+    if (a === 'quitaPend') { const p = pend(), id = el.dataset.id; if (el.dataset.t === 'cambio') delete p.cambios[id]; else if (el.dataset.t === 'resp') delete p.resp[id]; else p.notas.splice(+id, 1); guardaPend(); if (!nPend()) est.verPend = false; return pinta() }
+    if (a === 'vaciaPend') { est.pend = PEND0(est.pend.lunes); guardaPend(); est.verPend = false; pinta(); return aviso('Descartados: no se ha mandado nada a Arzak') }
+    if (a === 'aprobar' && nPend()) return aviso('Hay cambios sin enviar: aplícalos o descártalos antes de aprobar')
     if (a === 'aprobar') { if (await enviar('aprobar')) aviso('Semana aprobada: la compra está lista'); return }
     if (a === 'tacha') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.tachado = !x.tachado; pinta(); return enviar('compra', { op: x.tachado ? 'tachar' : 'destachar', id: x.id }) }
     // El comparador: a suggestion accepted or not (shown at once), and «Esta semana» from the despensa to the shopping.
@@ -563,7 +601,7 @@
       return
     }
     const fr = e.target.closest('form[data-f="resp"]')
-    if (fr) { e.preventDefault(); const v = (fr.r.value || '').trim(); if (v) { fr.r.value = ''; const e2 = (est.datos.estado = est.datos.estado || {}); e2.resp = { ...(e2.resp || {}), [+fr.dataset.i]: v }; pinta(); enviar('respuesta', { i: +fr.dataset.i, r: v }).then((ok) => ok && aviso('Contestado: Arzak lo tendrá en cuenta')) } return }
+    if (fr) { e.preventDefault(); const v = (fr.r.value || '').trim().slice(0, 200); if (v) { fr.r.value = ''; pend().resp[+fr.dataset.i] = v; guardaPend(); pinta(); aviso('Apuntado. Va a Arzak al pulsar «Aplicar cambios»') } return }
     // Anything else for Arzak (5 Dec): shown at once with who wrote it, then to the sheet; Arzak redoes the week with it.
     // A dish they make, added to the catalogue (Arzak completes its ficha in his next run).
     const fp = e.target.closest('form[data-f="anadirPlato"]')
@@ -585,10 +623,8 @@
       const v = (fn.t.value || '').trim().slice(0, 400)
       if (!v) return
       fn.t.value = ''
-      const es = (est.datos.estado = est.datos.estado || {})
-      es.notas = [...(es.notas || []), { texto: v, por: est.yo }]
-      pinta()
-      enviar('nota', { texto: v }).then((ok) => ok && aviso('Enviado a Arzak: te llegará un aviso cuando rehaga el menú'))
+      pend().notas.push(v); guardaPend(); pinta()
+      aviso('Apuntado. Va a Arzak al pulsar «Aplicar cambios»')
       return
     }
     const fc = e.target.closest('form[data-f="cant"]')
