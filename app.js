@@ -274,8 +274,8 @@
   }
   const miniTipo = (tipo, k) => `<svg class="mini" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" fill="#fff" stroke="#d9e2de" stroke-width="5"/><circle cx="100" cy="100" r="66" fill="none" stroke="#eef2f0" stroke-width="4"/>${salsa(COLOR[tipo] || '#8aa0b0', '#b8892c', k)}</svg>`
   const temporadaHoy = () => ([11, 0, 1, 2].includes(new Date().getMonth()) ? 'invierno' : [5, 6, 7, 8].includes(new Date().getMonth()) ? 'verano' : '')
-  const etiq = (p) => `<span class="mm">${p.cuando ? `<span class="m3 cc">${p.cuando === 'las dos' ? 'Comida y cena' : cap(p.cuando)}</span>` : ''}${p.ninos === true ? `<span class="m3 ni">${ICO.nino}Niños</span>` : ''}${p.minutos ? `<span class="m3">${ICO.reloj}${p.minutos} min</span>` : ''}${p.temporada && p.temporada !== 'todo el año' ? `<span class="m3 tem">${esc(p.temporada)}</span>` : ''}${p.estado === 'nuevo' ? '<span class="m3 nuevo">nuevo</span>' : ''}</span>`
-  const FILTROS = [['comida', 'Comida'], ['cena', 'Cena'], ['ninos', 'Gusta a los niños'], ['rapido', 'Rápido'], ['temporada', 'De temporada']]
+  const etiq = (p) => `<span class="mm">${p.cuando ? `<span class="m3 cc">${p.cuando === 'las dos' ? 'Comida y cena' : cap(p.cuando)}</span>` : ''}${p.unico === true ? '<span class="m3 un">Plato único</span>' : ''}${p.ninos === true ? `<span class="m3 ni">${ICO.nino}Niños</span>` : ''}${p.minutos ? `<span class="m3">${ICO.reloj}${p.minutos} min</span>` : ''}${p.temporada && p.temporada !== 'todo el año' ? `<span class="m3 tem">${esc(p.temporada)}</span>` : ''}${p.estado === 'nuevo' ? '<span class="m3 nuevo">nuevo</span>' : ''}</span>`
+  const FILTROS = [['comida', 'Comida'], ['cena', 'Cena'], ['unico', 'Plato único'], ['ninos', 'Gusta a los niños'], ['rapido', 'Rápido'], ['temporada', 'De temporada']]
   // By kind of dish (his ask, 6 Dec: «carne, y que salgan todas las recetas de carne»). Several at once add up (carne
   // or pescado); with the other filters and the search, all must hold. Only the kinds the catalogue has are shown.
   const TIPOS = [['carne', 'Carne', ['carne']], ['pescado', 'Pescado', ['pescado']], ['legumbre', 'Legumbre', ['legumbre']], ['arroz', 'Arroz', ['arroz']], ['pasta', 'Pasta', ['pasta']], ['huevo', 'Huevo', ['huevo']], ['verdura', 'Verdura y ensalada', ['verdura', 'ensalada']], ['crema', 'Cremas y sopas', ['crema', 'sopa']]]
@@ -288,6 +288,7 @@
       if (f.has('comida') && p.cuando === 'cena') return false
       if (f.has('cena') && p.cuando === 'comida') return false
       if (f.has('ninos') && p.ninos !== true) return false
+      if (f.has('unico') && p.unico !== true) return false
       if (f.has('rapido') && !(p.minutos && p.minutos <= 30)) return false
       if (f.has('temporada') && t && p.temporada && p.temporada !== 'todo el año' && p.temporada !== t) return false
       return true
@@ -320,6 +321,7 @@
       ${(r.ingredientes || []).length || (r.pasos || []).length ? `<div class="rec"><h4>Ingredientes</h4><ul>${(r.ingredientes || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul><h4>Pasos</h4><ol>${(r.pasos || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>` : '<p class="meta">Arzak completará su receta en la próxima vuelta.</p>'}
       <p class="meta">${[p.minutos ? `${p.minutos} min` : '', p.dificultad || ''].filter(Boolean).join(' · ')}</p>
       <h4 class="marca-t">Cuándo</h4>${opc('cuando', [['comida', 'Comida'], ['cena', 'Cena'], ['las dos', 'Las dos']], p.cuando)}
+      <h4 class="marca-t">Plato único</h4>${opc('unico', [['true', 'Sí, va solo'], ['false', 'No']], p.unico)}
       <h4 class="marca-t">A los niños</h4>${opc('ninos', [['true', 'Les gusta'], ['false', 'No']], p.ninos)}
       <h4 class="marca-t">Temporada</h4>${opc('temporada', [['todo el año', 'Todo el año'], ['invierno', 'Invierno'], ['verano', 'Verano']], p.temporada)}
       <div class="chips"><button class="chip" data-a="cierraPlato">Hecho</button><button class="chip quitar" data-a="quitarPlato" data-id="${esc(p.id)}">Quitar del catálogo</button></div>`

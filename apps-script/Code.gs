@@ -225,15 +225,21 @@ function actuar_(q, d) {
     const op = String(d.op || '');
     const id = limpio_(d.id, 40);
     const buscar = (lista) => (p[lista] || []).find((x) => x.id === id);
-    if (op === 'marcas') {
-      const x = buscar('catalogo');
-      if (!x) return { ok: false, error: 'ya no está' };
-      const c = d.campos || {};
+    // Las marcas de un plato, validadas una a una; «unico» (6 dic): plato único, que se sirve solo, sin otro plato.
+    const marcar = (x, c) => {
+      c = c || {};
       if (['comida', 'cena', 'las dos'].indexOf(c.cuando) >= 0) x.cuando = c.cuando;
       if (typeof c.ninos === 'boolean') x.ninos = c.ninos;
+      if (typeof c.unico === 'boolean') x.unico = c.unico;
       if (Number(c.minutos) > 0) x.minutos = Math.min(600, Math.round(Number(c.minutos)));
       if (['fácil', 'media', 'elaborada'].indexOf(c.dificultad) >= 0) x.dificultad = c.dificultad;
       if (['todo el año', 'invierno', 'verano'].indexOf(c.temporada) >= 0) x.temporada = c.temporada;
+    };
+    let nuevoId = '';
+    if (op === 'marcas') {
+      const x = buscar('catalogo');
+      if (!x) return { ok: false, error: 'ya no está' };
+      marcar(x, d.campos);
     } else if (op === 'quitar' || op === 'volver') {
       const x = buscar('catalogo');
       if (!x) return { ok: false, error: 'ya no está' };
@@ -245,10 +251,14 @@ function actuar_(q, d) {
     } else if (op === 'anadir') {
       const nombre = limpio_(d.nombre, 90);
       if (!nombre) throw new Error('falta el plato');
-      p.catalogo = (p.catalogo || []).concat([{ id: 'c' + Date.now().toString(36), nombre: nombre, estado: 'nuevo', por: quienDice_(d.por, q) }]);
+      // Con sus marcas a la vez si se dicen al añadirlo (6 dic: «es plato único y les gusta a los niños»).
+      const x = { id: 'c' + Date.now().toString(36), nombre: nombre, estado: 'nuevo', por: quienDice_(d.por, q) };
+      marcar(x, d.campos);
+      nuevoId = x.id;
+      p.catalogo = (p.catalogo || []).concat([x]);
     } else throw new Error('operación desconocida');
     escribir_('platos', p);
-    apuntar_('plato', '', { op: op, id: id, nombre: limpio_(d.nombre, 90), campos: d.campos || null, por: quienDice_(d.por, q) });
+    apuntar_('plato', '', { op: op, id: id || nuevoId, nombre: limpio_(d.nombre, 90), campos: d.campos || null, por: quienDice_(d.por, q) });
     return { ok: true, platos: p };
   }
   // El comparador: aceptar o no una sugerencia de ahorro.

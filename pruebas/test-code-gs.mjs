@@ -137,6 +137,22 @@ check('comparador: el PC lo escribe; aceptar o no una sugerencia queda con quié
   assert.equal(c.compra.find((x) => x.cosa === 'Leche').de, 'despensa')
 })
 
+check('plato único (6 dic): se marca, se quita, y al añadir un plato van sus marcas a la vez; lo que no vale no entra', () => {
+  const a = cargar()
+  a.post({ clave: 'pc-456', accion: 'platos', platos: { catalogo: [{ id: 'p1', nombre: 'Paella', estado: 'catalogo' }], probar: [] } })
+  let r = a.post({ clave: 'casa-123', accion: 'plato', op: 'marcas', id: 'p1', campos: { unico: true }, por: 'Ana' })
+  assert.equal(r.platos.catalogo[0].unico, true)
+  r = a.post({ clave: 'casa-123', accion: 'plato', op: 'marcas', id: 'p1', campos: { unico: 'sí' }, por: 'Ana' })
+  assert.equal(r.platos.catalogo[0].unico, true, 'un «sí» de texto no cambia nada')
+  r = a.post({ clave: 'casa-123', accion: 'plato', op: 'marcas', id: 'p1', campos: { unico: false }, por: 'Ana' })
+  assert.equal(r.platos.catalogo[0].unico, false)
+  r = a.post({ clave: 'casa-123', accion: 'plato', op: 'anadir', nombre: 'Arroz blanco con huevo frito y chistorra', campos: { unico: true, ninos: true, cuando: 'comida', minutos: 'veinte' }, por: 'Luis' })
+  const x = r.platos.catalogo.at(-1)
+  assert.deepEqual([x.nombre, x.unico, x.ninos, x.cuando, x.minutos], ['Arroz blanco con huevo frito y chistorra', true, true, 'comida', undefined])
+  const ev = a.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.filter((e) => e.tipo === 'plato').at(-1)
+  assert.deepEqual([ev.datos.op, ev.datos.id, ev.datos.campos.unico], ['anadir', x.id, true], 'el PC recibe el plato nuevo con su id y sus marcas')
+})
+
 check('el tamaño (6 dic): «sí» al propuesto, otro escrito y ordenado, «no lo sé»; lo que no es un tamaño no entra; el PC lo recoge', () => {
   const a = cargar()
   const tamanos = [{ id: 'pan', nombre: 'Pan de molde', propuesta: '450 g', estado: 'nueva' }, { id: 'aceite', nombre: 'Aceite', propuesta: '1 l', estado: 'nueva' }, { id: 'sobaos', nombre: 'Sobaos', propuesta: '340 g', estado: 'nueva' }]

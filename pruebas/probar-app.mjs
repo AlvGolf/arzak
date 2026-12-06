@@ -325,6 +325,18 @@ try {
     await foto('12-plato')
     await toca('.plato-abierto [data-a="marca"][data-campo="ninos"][data-v="true"]'); await espera(800)
     assert.equal(H.get({ clave: 'casa-123', que: 'platos' }).platos.catalogo.find((x) => x.id === id).ninos, true)
+    // 6 Dec, E31: plato único in the ficha, its mark on the card and its filter.
+    await toca('.plato-abierto [data-a="marca"][data-campo="unico"][data-v="true"]'); await espera(800)
+    assert.equal(H.get({ clave: 'casa-123', que: 'platos' }).platos.catalogo.find((x) => x.id === id).unico, true)
+    assert.equal(await ev(`document.querySelector('.plato-abierto [data-campo="unico"][data-v="true"]').getAttribute('aria-pressed')`), 'true')
+    await foto('12b-plato-unico')
+    await toca('.plato-abierto [data-a="cierraPlato"]'); await espera(400)
+    await toca('[data-a="filtro"][data-v="unico"]')
+    const unicos = H.get({ clave: 'casa-123', que: 'platos' }).platos.catalogo.filter((x) => x.estado !== 'quitado' && x.unico === true).length
+    assert.equal(await ev(`document.querySelectorAll('.ficha').length`), unicos, 'el filtro deja solo los platos únicos')
+    assert.equal(await ev(`[...document.querySelectorAll('.ficha')].every((f) => f.querySelector('.m3.un')?.textContent === 'Plato único')`), true, 'cada uno con su marca')
+    await toca('[data-a="filtro"][data-v="unico"]')
+    await toca(`.ficha[data-id="${id}"]`); await espera(500)
     await toca('.plato-abierto [data-a="quitarPlato"]'); await espera(800)
     assert.equal(H.get({ clave: 'casa-123', que: 'platos' }).platos.catalogo.find((x) => x.id === id).estado, 'quitado')
     assert.equal(await ev(`document.querySelectorAll('.ficha').length`), vivos - 1)
