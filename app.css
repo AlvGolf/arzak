@@ -65,6 +65,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .hd h2{margin:0;font:700 27px/1 'Fraunces',serif}
 .hd small{display:block;font:600 10.5px 'Chakra Petch',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--oro);margin-bottom:4px}
 .cerrar{margin-left:auto;border:1px solid var(--linea);background:#fff;width:44px;height:44px;border-radius:50%;font-size:22px;line-height:1}
+/* The X of a day or a dish floats at the top of its sheet (6 Dec): never squeezed by a long name, never scrolled away.
+   Same place and look as before: right of the header, centred on its 60 px drawing. */
+.cerrar.flota{float:right;position:sticky;top:8px;margin:8px 0 0 10px;flex:none;z-index:2;touch-action:manipulation;box-shadow:0 1px 6px rgba(0,0,0,.08)}
 .comida{border-top:1px solid var(--linea);padding:12px 0 6px}
 .t{font:600 10.5px 'Chakra Petch',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--oro)}
 .plato h3{margin:8px 0 2px;font:600 19px/1.25 'Fraunces',serif}
@@ -187,6 +190,10 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
 .filtros::-webkit-scrollbar{display:none}
 .filtros button{flex:none;border:1px solid var(--linea);background:#fff;min-height:40px;padding:0 13px;font-size:14px;color:var(--tinta)}
 .filtros button[aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.filtros.tipos{margin-bottom:6px}
+.filtros.tipos button{display:inline-flex;align-items:center;gap:7px}
+.filtros.tipos i{width:9px;height:9px;border-radius:50%;flex:none}
+.filtros.tipos button[aria-pressed=true] i{box-shadow:0 0 0 2px #fff}
 .fichas{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:6px 16px 10px}
 .ficha{position:relative;border:1px solid var(--linea);background:#fff;text-align:left;padding:11px;display:flex;flex-direction:column;gap:5px;min-height:150px}
 .ficha::before,.ficha::after{content:'';position:absolute;width:10px;height:10px;border:1.5px solid var(--oro)}

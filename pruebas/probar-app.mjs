@@ -326,6 +326,46 @@ try {
     await toca('[data-a="vista"][data-v="comparador"]')
     assert.match(await texto('.igual'), /se enciende con vuestros tickets/)
   })
+  // 6 Dec: on a 390-wide iPhone the X of a ficha was hard to hit. Opened on the dish with the longest name, the X keeps
+  // its 44×44 and stays in sight when the recipe is scrolled.
+  await paso('la X de una ficha: 44×44 con el nombre más largo, y a la vista al bajar por la receta', async () => {
+    await toca('[data-a="vista"][data-v="platos"]'); await espera(800)
+    await toca('[data-a="seg"][data-v="cat"]'); await espera(300)
+    // By kind (6 Dec): «Pescado» leaves only fish; with «Carne» too, both; off again, all.
+    const tipos = () => ev(`[...new Set([...document.querySelectorAll('.ficha .tipo')].map((e) => e.textContent))].sort().join(',')`)
+    const todas = await ev(`document.querySelectorAll('.ficha').length`)
+    await toca('[data-a="tipo"][data-v="pescado"]')
+    assert.equal(await tipos(), 'pescado', 'con «Pescado», solo pescado')
+    await foto('11b-platos-pescado')
+    await toca('[data-a="tipo"][data-v="carne"]')
+    assert.equal(await tipos(), 'carne,pescado', 'con los dos, carne y pescado')
+    await toca('[data-a="tipo"][data-v="pescado"]'); await toca('[data-a="tipo"][data-v="carne"]')
+    assert.equal(await ev(`document.querySelectorAll('.ficha').length`), todas, 'sin tipos, todas')
+    const largo = await ev(`(() => { const fs = [...document.querySelectorAll('.ficha')]; const n = (f) => f.querySelector('.nom').textContent.length; return fs.indexOf([...fs].sort((a, b) => n(b) - n(a))[0]) })()`)
+    assert.ok(largo >= 0, 'hay fichas')
+    await toca('.ficha', largo); await espera(500)
+    const medir = () => ev(`(() => { const b = document.querySelector('.plato-abierto.ver .cerrar'); const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top), suya: b === h || b.contains(h) } })()`)
+    let m = await medir()
+    assert.ok(m.w >= 44 && m.h >= 44, `la X mide ${m.w}×${m.h}`)
+    assert.ok(m.suya, 'el centro de la X es la X')
+    await ev(`document.querySelector('.plato-abierto.ver').scrollTop = 9999; 1`); await espera(300)
+    m = await medir()
+    assert.ok(m.top >= 0 && m.top < 140 && m.suya, `al bajar, la X sigue arriba y se puede tocar (top ${m.top})`)
+    await foto('12b-plato-x-al-bajar')
+    await ev(`document.querySelector('.plato-abierto.ver .cerrar').click(); 1`); await espera(400)
+    assert.equal(await ev(`document.querySelectorAll('.plato-abierto.ver').length`), 0, 'la X cierra la ficha')
+    // A day is long (two meals with their recipes): scrolled to the end, its X is still at the top and closes it.
+    await toca('[data-a="vista"][data-v="menu"]'); await espera(500)
+    await toca('.dia', 1); await espera(500)
+    await ev(`document.querySelector('.dia-abierto.ver').scrollTop = 9999; 1`); await espera(300)
+    assert.ok(await ev(`document.querySelector('.dia-abierto.ver').scrollTop`) > 300, 'el día se ha desplazado')
+    const d = await ev(`(() => { const b = document.querySelector('.dia-abierto.ver .cerrar'); const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { w: Math.round(r.width), top: Math.round(r.top), suya: b === h || b.contains(h) } })()`)
+    assert.ok(d.w >= 44 && d.top >= 0 && d.top < 140 && d.suya, `la X del día, a la vista al bajar (${JSON.stringify(d)})`)
+    await foto('4b-dia-x-al-bajar')
+    await ev(`document.querySelector('.dia-abierto.ver .cerrar').click(); 1`); await espera(400)
+    assert.equal(await ev(`document.querySelectorAll('.dia-abierto.ver').length`), 0, 'la X cierra el día')
+    await toca('[data-a="vista"][data-v="comparador"]'); await espera(500)
+  })
   // 5 Dec, «Subir ticket» (A1): a real photo through the button, made smaller, to the sheet's Drive folder.
   await paso('subir ticket: la foto llega, reducida a JPEG, a la carpeta de tickets, con quién la subió', async () => {
     const archivo = `${OUT}/11-platos.png`

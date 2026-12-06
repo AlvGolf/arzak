@@ -35,7 +35,7 @@
   }
   const LOGO = '<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86" fill="none" stroke="#b8892c" stroke-width="10"/><path d="M60 128 A 52 52 0 0 1 120 50" fill="none" stroke="#13241f" stroke-width="16" stroke-linecap="round"/><circle cx="138" cy="66" r="9" fill="#b8892c"/><circle cx="150" cy="86" r="6" fill="#b8892c"/></svg>'
 
-  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, editando: false, orden: null, platos: null, seg: 'cat', filtros: new Set(), busca: '', plato: null, subiendo: false, comparador: null, vistaCompra: ['pasillo', 'super'].includes(lee('arzak-vista-compra')) ? lee('arzak-vista-compra') : 'plato', avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
+  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, editando: false, orden: null, platos: null, seg: 'cat', filtros: new Set(), tipos: new Set(), busca: '', plato: null, subiendo: false, comparador: null, vistaCompra: ['pasillo', 'super'].includes(lee('arzak-vista-compra')) ? lee('arzak-vista-compra') : 'plato', avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
 
   // ---------------------------------------------------------------- the sheet's script
   async function leerHoja() {
@@ -131,7 +131,7 @@
   function diaAbierto(i) {
     const d = dias()[i], cambios = (est.datos.estado || {}).cambios || {}
     if (!d) return ''
-    return `<div class="hd">${mini(d, i).replace('class="mini"', '')}<div><small>${d.fest ? 'Festivo · coméis los cuatro' : findeDe(d.f) ? 'Fin de semana' : 'Día de cole'}</small><h2>${esc(cap(nombreDia(d.f)))} ${fecha(d.f).getUTCDate()}</h2></div><button class="cerrar" data-a="cierraDia" aria-label="Cerrar">×</button></div>
+    return `<button class="cerrar flota" data-a="cierraDia" aria-label="Cerrar">×</button><div class="hd">${mini(d, i).replace('class="mini"', '')}<div><small>${d.fest ? 'Festivo · coméis los cuatro' : findeDe(d.f) ? 'Fin de semana' : 'Día de cole'}</small><h2>${esc(cap(nombreDia(d.f)))} ${fecha(d.f).getUTCDate()}</h2></div></div>
       ${['comida', 'cena'].map((cual) => { const c = d[cual], k = clave(d.f, cual); return `<div class="comida"><span class="t">${cual === 'comida' ? 'Comida' : 'Cena'} · ${esc(quien(d, cual))}</span>
         ${!c || !c.platos ? `<div class="plato"><h3>${esc(txt(c))}</h3><div class="meta">${c && c.fuera ? 'en el calendario · no se cocina' : esc(c && c.nota ? c.nota : '')}</div></div>` : c.platos.map((p) => `<div class="plato"><h3>${esc(p.nombre)}</h3><div class="meta">${esc([p.tipo && p.tipo !== 'otro' ? p.tipo : '', p.receta && p.receta.minutos ? p.receta.minutos + ' min' : ''].filter(Boolean).join(' · '))}</div>${p.receta && (p.receta.ingredientes || []).length ? `<div class="rec"><h4>Ingredientes</h4><ul>${p.receta.ingredientes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><h4>Pasos</h4><ol>${(p.receta.pasos || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}</div>`).join('')}
         ${c && c.nota && c.platos ? `<p class="nota">${esc(c.nota)}</p>` : ''}${cambios[k] ? `<p class="pedido">Pedido a Arzak: «${esc(cambios[k])}»</p>` : ''}
@@ -245,9 +245,14 @@
   const temporadaHoy = () => ([11, 0, 1, 2].includes(new Date().getMonth()) ? 'invierno' : [5, 6, 7, 8].includes(new Date().getMonth()) ? 'verano' : '')
   const etiq = (p) => `<span class="mm">${p.cuando ? `<span class="m3 cc">${p.cuando === 'las dos' ? 'Comida y cena' : cap(p.cuando)}</span>` : ''}${p.ninos === true ? `<span class="m3 ni">${ICO.nino}Niños</span>` : ''}${p.minutos ? `<span class="m3">${ICO.reloj}${p.minutos} min</span>` : ''}${p.temporada && p.temporada !== 'todo el año' ? `<span class="m3 tem">${esc(p.temporada)}</span>` : ''}${p.estado === 'nuevo' ? '<span class="m3 nuevo">nuevo</span>' : ''}</span>`
   const FILTROS = [['comida', 'Comida'], ['cena', 'Cena'], ['ninos', 'Gusta a los niños'], ['rapido', 'Rápido'], ['temporada', 'De temporada']]
+  // By kind of dish (his ask, 6 Dec: «carne, y que salgan todas las recetas de carne»). Several at once add up (carne
+  // or pescado); with the other filters and the search, all must hold. Only the kinds the catalogue has are shown.
+  const TIPOS = [['carne', 'Carne', ['carne']], ['pescado', 'Pescado', ['pescado']], ['legumbre', 'Legumbre', ['legumbre']], ['arroz', 'Arroz', ['arroz']], ['pasta', 'Pasta', ['pasta']], ['huevo', 'Huevo', ['huevo']], ['verdura', 'Verdura y ensalada', ['verdura', 'ensalada']], ['crema', 'Cremas y sopas', ['crema', 'sopa']]]
+  const grupoDe = (tipo) => (TIPOS.find((x) => x[2].includes(tipo)) || [])[0] || ''
   function platosVisibles() {
     const q = plano(est.busca), f = est.filtros, t = temporadaHoy()
     return ((est.platos && est.platos.catalogo) || []).filter((p) => p.estado !== 'quitado').filter((p) => {
+      if (est.tipos.size && !est.tipos.has(grupoDe(p.tipo))) return false
       if (q && !plano(p.nombre).includes(q) && !((p.receta && p.receta.ingredientes) || []).some((i) => plano(i).includes(q))) return false
       if (f.has('comida') && p.cuando === 'cena') return false
       if (f.has('cena') && p.cuando === 'comida') return false
@@ -257,7 +262,7 @@
       return true
     }).sort((a, b) => (b.veces || 0) - (a.veces || 0) || a.nombre.localeCompare(b.nombre, 'es'))
   }
-  const fichasHtml = (vs) => `<div class="fichas">${vs.map((p, i) => `<button class="ficha" data-a="plato" data-id="${esc(p.id)}"><span class="ar">${miniTipo(p.tipo, i)}<span class="tipo" style="color:${COLOR[p.tipo] || '#8aa0b0'}">${esc(p.tipo || '')}</span></span><span class="nom">${esc(p.nombre)}</span>${etiq(p)}</button>`).join('') || `<p class="vacio">${est.busca || est.filtros.size ? 'Ningún plato con eso. Quita algún filtro o cambia la búsqueda.' : 'El catálogo está vacío todavía.'}</p>`}</div>`
+  const fichasHtml = (vs) => `<div class="fichas">${vs.map((p, i) => `<button class="ficha" data-a="plato" data-id="${esc(p.id)}"><span class="ar">${miniTipo(p.tipo, i)}<span class="tipo" style="color:${COLOR[p.tipo] || '#8aa0b0'}">${esc(p.tipo || '')}</span></span><span class="nom">${esc(p.nombre)}</span>${etiq(p)}</button>`).join('') || `<p class="vacio">${est.busca || est.filtros.size || est.tipos.size ? 'Ningún plato con eso. Quita algún filtro o cambia la búsqueda.' : 'El catálogo está vacío todavía.'}</p>`}</div>`
   function platosVista() {
     if (!est.platos) { leerPlatos(); return '<p class="aviso">Leyendo vuestros platos…</p>' }
     const probar = (est.platos.probar || []).filter((r) => r.estado !== 'no')
@@ -269,6 +274,7 @@
     const quitados = (est.platos.catalogo || []).filter((p) => p.estado === 'quitado')
     return `<div class="lista platos">${seg}
       <label class="busca">${ICO.lupa}<input id="busca" placeholder="Buscar un plato o un ingrediente" value="${esc(est.busca)}" autocomplete="off" enterkeyhint="search"></label>
+      <div class="filtros tipos" role="group" aria-label="Por tipo de plato">${TIPOS.filter(([k]) => (est.platos.catalogo || []).some((p) => p.estado !== 'quitado' && grupoDe(p.tipo) === k)).map(([k, t, ts]) => `<button data-a="tipo" data-v="${k}" aria-pressed="${est.tipos.has(k)}"><i style="background:${COLOR[ts[0]] || '#8aa0b0'}"></i>${t}</button>`).join('')}</div>
       <div class="filtros">${FILTROS.map(([k, t]) => `<button data-a="filtro" data-v="${k}" aria-pressed="${est.filtros.has(k)}">${t}</button>`).join('')}</div></div>
       ${fichasHtml(vs)}
       <div class="lista platos"><form class="anadir" data-f="anadirPlato"><input name="plato" placeholder="Añadir un plato que hacéis" autocomplete="off" enterkeyhint="done"><button type="submit">Añadir</button></form>
@@ -279,7 +285,7 @@
     if (!p) return ''
     const opc = (campo, valores, actual) => `<div class="opc">${valores.map(([v, t]) => `<button data-a="marca" data-campo="${campo}" data-v="${v}" aria-pressed="${actual === (v === 'true' ? true : v === 'false' ? false : v)}">${t}</button>`).join('')}</div>`
     const r = p.receta || {}
-    return `<div class="hd">${miniTipo(p.tipo, 2).replace('class="mini"', '')}<div><small>${esc(p.tipo || '')} · ${p.veces ? `hecho ${p.veces} ${p.veces === 1 ? 'vez' : 'veces'}` : 'aún sin hacer con Arzak'}</small><h2>${esc(p.nombre)}</h2></div><button class="cerrar" data-a="cierraPlato" aria-label="Cerrar">×</button></div>
+    return `<button class="cerrar flota" data-a="cierraPlato" aria-label="Cerrar">×</button><div class="hd">${miniTipo(p.tipo, 2).replace('class="mini"', '')}<div><small>${esc(p.tipo || '')} · ${p.veces ? `hecho ${p.veces} ${p.veces === 1 ? 'vez' : 'veces'}` : 'aún sin hacer con Arzak'}</small><h2>${esc(p.nombre)}</h2></div></div>
       ${(r.ingredientes || []).length || (r.pasos || []).length ? `<div class="rec"><h4>Ingredientes</h4><ul>${(r.ingredientes || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul><h4>Pasos</h4><ol>${(r.pasos || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>` : '<p class="meta">Arzak completará su receta en la próxima vuelta.</p>'}
       <p class="meta">${[p.minutos ? `${p.minutos} min` : '', p.dificultad || ''].filter(Boolean).join(' · ')}</p>
       <h4 class="marca-t">Cuándo</h4>${opc('cuando', [['comida', 'Comida'], ['cena', 'Cena'], ['las dos', 'Las dos']], p.cuando)}
@@ -509,6 +515,7 @@
     }
     // Platos
     if (a === 'seg') { est.seg = el.dataset.v === 'probar' ? 'probar' : 'cat'; return pinta() }
+    if (a === 'tipo') { const k = el.dataset.v; est.tipos.has(k) ? est.tipos.delete(k) : est.tipos.add(k); return pinta() }
     if (a === 'filtro') { const k = el.dataset.v; est.filtros.has(k) ? est.filtros.delete(k) : est.filtros.add(k); return pinta() }
     if (a === 'plato') { est.plato = el.dataset.id; return pinta() }
     if (a === 'cierraPlato') { est.plato = null; return pinta() }
