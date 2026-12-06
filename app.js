@@ -35,7 +35,7 @@
   }
   const LOGO = '<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86" fill="none" stroke="#b8892c" stroke-width="10"/><path d="M60 128 A 52 52 0 0 1 120 50" fill="none" stroke="#13241f" stroke-width="16" stroke-linecap="round"/><circle cx="138" cy="66" r="9" fill="#b8892c"/><circle cx="150" cy="86" r="6" fill="#b8892c"/></svg>'
 
-  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, editando: false, orden: null, platos: null, seg: 'cat', filtros: new Set(), busca: '', plato: null, subiendo: false, vistaCompra: lee('arzak-vista-compra') === 'pasillo' ? 'pasillo' : 'plato', avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
+  const est = { datos: null, error: '', cargando: false, hora: '', vista: lee('arzak-vista') || 'menu', yo: lee('arzak-yo') || '', hojaDia: null, hoja: null, chip: null, gira: false, cambio: null, editando: false, orden: null, platos: null, seg: 'cat', filtros: new Set(), busca: '', plato: null, subiendo: false, comparador: null, vistaCompra: lee('arzak-vista-compra') === 'pasillo' ? 'pasillo' : 'plato', avisos: lee('arzak-avisos') === 'si' && typeof Notification !== 'undefined' && Notification.permission === 'granted' }
 
   // ---------------------------------------------------------------- the sheet's script
   async function leerHoja() {
@@ -64,6 +64,7 @@
       if (!d.ok) throw new Error(d.error || 'no se ha guardado')
       if (d.semana !== undefined) est.datos = d
       if (d.platos !== undefined) est.platos = d.platos
+      if (d.comparador !== undefined) est.comparador = d.comparador
       pinta()
       return true
     } catch (e) {
@@ -122,7 +123,7 @@
           ? `${d.fest ? '<div class="et">festivo</div>' : ''}<div class="cl"><span>Comida</span>${esc(txt(d.comida))}</div><div class="cl"><span>Cena</span>${esc(txt(cena))}</div>`
           : `<div class="cn">${esc(txt(cena))}</div>`}
         ${movida ? `<div class="et">antes, la del ${esc(nombreDia(ds[orden[i]].f))}</div>` : cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? '<div class="et">cambio pedido a Arzak</div>' : ''}</button>` }).join('')}</div>
-      <div class="preguntas">${/* Answered: struck through with its answer, and still open to change (5 Dec, Sonia). */ (s.preguntas || []).map((q, i) => `<div class="pregunta${resp[i] ? ' hecha' : ''}"><span class="q">${esc(q)}</span>${resp[i] ? `<p class="dicho">${ICO.ok}Contestada: «${esc(resp[i])}»</p>` : ''}<div class="resp">${['Sí', 'No'].map((r) => `<button data-a="resp" data-i="${i}" data-r="${r}" aria-pressed="${plano(resp[i]) === plano(r)}">${r}</button>`).join('')}</div><form data-f="resp" data-i="${i}"><input name="r" placeholder="${resp[i] ? 'Cambiar la respuesta' : 'O escribe la respuesta'}" autocomplete="off" enterkeyhint="send"><button type="submit">Enviar</button></form></div>`).join('')}
+      <div class="preguntas">${/* Answered: struck through with its answer, and still open to change (5 Dec, asked from home). */ (s.preguntas || []).map((q, i) => `<div class="pregunta${resp[i] ? ' hecha' : ''}"><span class="q">${esc(q)}</span>${resp[i] ? `<p class="dicho">${ICO.ok}Contestada: «${esc(resp[i])}»</p>` : ''}<div class="resp">${['Sí', 'No'].map((r) => `<button data-a="resp" data-i="${i}" data-r="${r}" aria-pressed="${plano(resp[i]) === plano(r)}">${r}</button>`).join('')}</div><form data-f="resp" data-i="${i}"><input name="r" placeholder="${resp[i] ? 'Cambiar la respuesta' : 'O escribe la respuesta'}" autocomplete="off" enterkeyhint="send"><button type="submit">Enviar</button></form></div>`).join('')}
       <div class="pregunta nota-extra"><span class="q">¿Algo más que deba saber Arzak?</span>${(e.notas || []).map((n) => `<p class="dicho">${ICO.ok}${esc(n.por ? `${n.por}: ` : '')}«${esc(n.texto)}»</p>`).join('')}<form data-f="nota"><textarea name="t" rows="2" placeholder="Cualquier cosa importante: «el jueves viene la abuela», «hay pollo que gastar»…"></textarea><button type="submit">Enviar a Arzak</button></form></div></div>
       ${e.aprobado ? `<div class="aprobado"><small>Aprobada por ${esc(e.aprobado.por)}</small>La compra está lista</div>` : '<button class="aprobar" data-a="aprobar">Aprobar la semana</button>'}
       ${puedeAvisar() ? (est.avisos ? '<p class="ayuda avisos-si">Avisos activados en este móvil: te llega uno cuando Arzak cambia el menú.</p>' : '<button class="avisar" data-a="avisos">Avisarme cuando Arzak cambie el menú</button>') : ''}`
@@ -278,9 +279,37 @@
   }
 
   // ---------------------------------------------------------------- El comparador (his pick, ronda 3: A1)
-  // Until the first month of tickets is read there are no prices to compare: it says so and invents nothing.
+  // The month and what each supermarket took, two suggestions with what they save (Aceptar / No), this week's offers
+  // on their things, and the despensa with «Esta semana», which puts it in the shopping (his question: yes, directly).
+  // Before the PC's first run there is nothing to show: it says so and invents nothing.
+  async function leerComparador() {
+    if (!URL_HOJA || !CLAVE) return
+    try {
+      const d = await (await fetch(`${URL_HOJA}?clave=${encodeURIComponent(CLAVE)}&que=comparador`, { cache: 'no-store' })).json()
+      if (d.ok) { est.comparador = d.comparador || false; pinta() }
+    } catch { /* the screen keeps what it had */ }
+  }
+  const eur = (n) => `${Number(n || 0).toFixed(2).replace('.', ',')} €`
+  const SUP_ORDEN = ['Mercadona', 'Ahorramás', 'Alcampo']
   function comparadorVista() {
-    return `<div class="lista">${botonTicket()}<div class="igual">${ICO.comparador}<p><b>El comparador se enciende con vuestros tickets</b>Cuando Arzak haya leído los tickets del último mes, aquí saldrá lo gastado cada mes en Mercadona, Ahorramás y Alcampo, dos sugerencias por semana para ahorrar y la despensa con lo que toca reponer.</p></div></div>`
+    if (est.comparador === null) { leerComparador(); return `<div class="lista">${botonTicket()}<p class="aviso">Leyendo el comparador…</p></div>` }
+    const c = est.comparador
+    if (!c || !c.mes) return `<div class="lista">${botonTicket()}<div class="igual">${ICO.comparador}<p><b>El comparador se enciende con vuestros tickets</b>Cada jueves por la noche Arzak lee los tickets nuevos y los precios de Ahorramás y Alcampo. Entonces saldrá aquí lo gastado en el mes, dos sugerencias para ahorrar y la despensa con lo que toca reponer.</p></div></div>`
+    const m = c.mes
+    const sups = SUP_ORDEN.filter((s) => m.porSuper && m.porSuper[s])
+    const nuevas = (c.sugerencias || []).filter((s) => s.estado !== 'no').slice(0, 4)
+    const enCompra = new Set(((est.datos && est.datos.compra) || []).filter((x) => !x.quitado).map((x) => plano(x.cosa)))
+    const desp = (c.despensa || []).slice(0, 10)
+    return `<div class="lista">${botonTicket()}
+      <div class="mes"><div class="fila-mes"><span>${esc(m.etiqueta)}</span><b>${eur(m.total)}</b></div>
+        <div class="barra-mes">${sups.map((s, i) => `<i class="s${i}" style="flex:${m.porSuper[s]}" title="${esc(s)}"></i>`).join('')}</div>
+        <ul class="sup">${sups.map((s, i) => `<li><i class="s${i}"></i>${esc(s)}<b>${eur(m.porSuper[s])}</b></li>`).join('')}</ul>
+        <p class="ahorrado">${c.ahorrado ? `Ahorrado con lo aceptado: <b>${eur(c.ahorrado)} al mes</b>` : 'Ahorrado con lo aceptado: nada todavía'}</p></div>
+      <h2 class="tit">Esta semana <small>${nuevas.length ? (nuevas.length === 1 ? 'una sugerencia' : `${nuevas.length} sugerencias`) : 'sin sugerencias'}</small></h2>
+      ${nuevas.length ? `<div class="sugs">${nuevas.map((s) => `<article class="sug${s.estado === 'aceptada' ? ' si' : ''}"><div class="sug-cab"><span class="tipo">${esc(s.tipo || '')}</span><b class="ah">−${eur(s.ahorroMes)}<small>al mes</small></b></div><h4>${esc(s.titulo)}</h4><p>${esc(s.texto)}</p>${s.estado === 'aceptada' ? '<p class="dicho">Aceptada: Arzak la pone así en la compra.</p>' : `<div class="dos"><button class="b3 si" data-a="sugerencia" data-id="${esc(s.id)}" data-v="aceptar">Aceptar</button><button class="b3" data-a="sugerencia" data-id="${esc(s.id)}" data-v="no">No</button></div>`}</article>`).join('')}</div>` : '<p class="vacio">Esta semana no hay nada claramente más barato en otro súper. Cada ticket nuevo afina los precios.</p>'}
+      ${(c.ofertas || []).length ? `<h2 class="tit">Ofertas en lo vuestro <small>de esta semana</small></h2><div class="ofertas">${c.ofertas.slice(0, 8).map((o) => `<div class="ofe"><span><b>${esc(o.nombre)}</b><small>${esc(o.producto || '')}</small></span><em>${eur(o.precio)}<small>${esc(o.super)}</small></em></div>`).join('')}</div>` : ''}
+      ${desp.length ? `<h2 class="tit">La despensa <small>sale sola de los tickets</small></h2><div class="desp">${desp.map((d) => { const ya = enCompra.has(plano(d.nombre)); return `<div class="dfila${d.toca ? ' toca' : ''}"><span><b>${esc(d.nombre)}</b><small>Lo compráis cada ${d.cadaDias} días · la última, hace ${d.pasan}</small></span>${ya ? '<em class="ya">En la compra</em>' : `<button class="b3${d.toca ? ' si' : ''}" data-a="reponer" data-id="${esc(d.id)}">Esta semana</button>`}</div>` }).join('')}</div>` : ''}
+    </div>`
   }
   // «Subir ticket» (A1): a photo of the ticket (or its PDF) to their Drive through the sheet; the PC reads it. A photo is
   // made smaller first (the long side to 1800 px, JPEG), so it travels fast and the text stays readable.
@@ -410,8 +439,8 @@
     const a = el.dataset.a
     const c = est.datos?.compra || []
     if (a === 'yo') { est.yo = el.dataset.n; guarda('arzak-yo', est.yo); return pinta() }
-    if (a === 'act') { est.gira = true; pinta(); setTimeout(() => { est.gira = false }, 700); if (est.vista === 'platos') leerPlatos(); return leerHoja() }
-    if (a === 'vista') { est.vista = el.dataset.v; guarda('arzak-vista', est.vista); $('cuerpo') && ($('cuerpo').scrollTop = 0); if (est.vista === 'platos') leerPlatos(); return pinta() }
+    if (a === 'act') { est.gira = true; pinta(); setTimeout(() => { est.gira = false }, 700); if (est.vista === 'platos') leerPlatos(); if (est.vista === 'comparador') leerComparador(); return leerHoja() }
+    if (a === 'vista') { est.vista = el.dataset.v; guarda('arzak-vista', est.vista); $('cuerpo') && ($('cuerpo').scrollTop = 0); if (est.vista === 'platos') leerPlatos(); if (est.vista === 'comparador') leerComparador(); return pinta() }
     if (a === 'cierraDia') { est.hojaDia = null; return pinta() }
     if (a === 'hoja') { est.hoja = el.dataset.k; est.chip = null; return pinta() }
     if (a === 'cierra') { est.hoja = null; return pinta() }
@@ -439,6 +468,24 @@
     if (a === 'avisos') return activarAvisos()
     if (a === 'aprobar') { if (await enviar('aprobar')) aviso('Semana aprobada: la compra está lista'); return }
     if (a === 'tacha') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.tachado = !x.tachado; pinta(); return enviar('compra', { op: x.tachado ? 'tachar' : 'destachar', id: x.id }) }
+    // El comparador: a suggestion accepted or not (shown at once), and «Esta semana» from the despensa to the shopping.
+    if (a === 'sugerencia') {
+      const sg = ((est.comparador && est.comparador.sugerencias) || []).find((y) => y.id === el.dataset.id)
+      const op = el.dataset.v === 'aceptar' ? 'aceptar' : 'no'
+      if (sg) sg.estado = op === 'aceptar' ? 'aceptada' : 'no'
+      pinta()
+      const ok = await enviar('sugerencia', { id: el.dataset.id, op })
+      if (ok) aviso(op === 'aceptar' ? 'Aceptada: Arzak la tendrá en cuenta en la compra' : 'Descartada: no volverá a salir')
+      return
+    }
+    if (a === 'reponer') {
+      const d = ((est.comparador && est.comparador.despensa) || []).find((y) => y.id === el.dataset.id)
+      if (!d) return
+      est.datos.compra = [...(est.datos.compra || []), { id: 'tmp-' + Date.now(), cosa: d.nombre, cantidad: '', seccion: d.seccion || 'Otros', platos: [], de: 'despensa', por: est.yo, tachado: false }]
+      pinta()
+      if (await enviar('compra', { op: 'anadir', cosa: d.nombre, seccion: d.seccion || 'Otros', origen: 'despensa' })) aviso(`${d.nombre}: en la compra de esta semana`)
+      return
+    }
     // Platos
     if (a === 'seg') { est.seg = el.dataset.v === 'probar' ? 'probar' : 'cat'; return pinta() }
     if (a === 'filtro') { const k = el.dataset.v; est.filtros.has(k) ? est.filtros.delete(k) : est.filtros.add(k); return pinta() }

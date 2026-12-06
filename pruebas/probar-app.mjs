@@ -184,7 +184,7 @@ try {
     await ev(`(() => { const f = document.querySelector('form[data-f="resp"][data-i="3"]'); f.r.value = 'Medio pollo y nata'; f.requestSubmit(); return 1 })()`); await espera(700)
     assert.equal(H.get({ clave: 'casa-123' }).estado.resp[3], 'Medio pollo y nata')
     assert.match(await ev(`document.querySelectorAll('.pregunta')[3].textContent`), /Contestada: «Medio pollo y nata»/)
-    // 5 Dec, Sonia: answered questions stay answered when the app is opened again, struck through, still open to change.
+    // 5 Dec, asked from home: answered questions stay answered when the app is opened again, struck through, still open to change.
     await cdp('Page.reload'); await espera(2500)
     const hecha = await ev(`(() => { const p = document.querySelectorAll('.pregunta')[0]; return [p.classList.contains('hecha'), getComputedStyle(p.querySelector('.q')).textDecorationLine, p.querySelector('.dicho')?.textContent, p.querySelector('input').placeholder] })()`)
     assert.deepEqual(hecha, [true, 'line-through', 'Contestada: «No»', 'Cambiar la respuesta'])
@@ -342,6 +342,29 @@ try {
     await espera(600)
     assert.match(await texto('.ticket'), /Subir ticket/, 'el botón vuelve a estar listo')
     await foto('14-comparador')
+  })
+  // 6 Dec, El comparador (A1): the month per supermarket, a suggestion accepted, «Esta semana» from the despensa.
+  // Made-up figures only: this repository is public, and their real spending never goes in it.
+  await paso('comparador: el mes por súper, aceptar una sugerencia y «Esta semana» desde la despensa', async () => {
+    H.post({ clave: 'pc-456', accion: 'comparador', comparador: {
+      mes: { mes: '2026-01', etiqueta: 'enero de 2026', total: 412.3, porSuper: { Mercadona: 300, 'Ahorramás': 70, Alcampo: 42.3 } },
+      ahorrado: 0,
+      sugerencias: [{ id: 'prueba-fruta@Alcampo', tipo: 'otro súper', super: 'Alcampo', titulo: 'Fruta de prueba', texto: 'En Alcampo está a 1,00 €/kg; la última vez la pagasteis a 2,00 €/kg en Mercadona.', ahorroMes: 1.5, estado: 'nueva' }],
+      ofertas: [{ nombre: 'Producto de prueba', producto: 'MARCA Producto de prueba 1 l', precio: 3.33, super: 'Alcampo' }],
+      despensa: [{ id: 'prueba-despensa', nombre: 'Cosa de prueba', seccion: 'Lácteos y huevos', cadaDias: 14, ultima: '2026-01-01', pasan: 16, toca: true }],
+    } })
+    await toca('[data-a="act"]'); await espera(1500)
+    assert.match(await texto('.mes'), /enero de 2026[\s\S]*412,30 €[\s\S]*Mercadona[\s\S]*300,00 €/)
+    assert.equal(await ev(`document.querySelectorAll('.barra-mes i').length`), 3)
+    assert.match(await texto('.ofertas'), /Producto de prueba[\s\S]*3,33 €/)
+    await foto('15-comparador')
+    await toca('[data-a="sugerencia"][data-v="aceptar"]'); await espera(900)
+    assert.equal(H.get({ clave: 'casa-123', que: 'comparador' }).comparador.sugerencias[0].estado, 'aceptada')
+    assert.match(await texto('.sug'), /Aceptada: Arzak la pone así en la compra/)
+    await toca('[data-a="reponer"]'); await espera(900)
+    const x = H.get({ clave: 'casa-123' }).compra.at(-1)
+    assert.deepEqual([x.cosa, x.seccion, x.de], ['Cosa de prueba', 'Lácteos y huevos', 'despensa'])
+    assert.match(await texto('.desp'), /En la compra/)
   })
   console.log('errores de la página:', errores.length ? errores : 'ninguno')
   if (errores.length) mal.push('errores de la página')
