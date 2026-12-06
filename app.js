@@ -367,6 +367,65 @@
       ${nuevas.length ? `<div class="sugs">${nuevas.map((s) => `<article class="sug${s.estado === 'aceptada' ? ' si' : ''}"><div class="sug-cab"><span class="tipo">${esc(s.tipo || '')}</span><b class="ah">−${eur(s.ahorroMes)}<small>al mes</small></b></div><h4>${esc(s.titulo)}</h4><p>${esc(s.texto)}</p>${s.estado === 'aceptada' ? '<p class="dicho">Aceptada: Arzak la pone así en la compra.</p>' : `<div class="dos"><button class="b3 si" data-a="sugerencia" data-id="${esc(s.id)}" data-v="aceptar">Aceptar</button><button class="b3" data-a="sugerencia" data-id="${esc(s.id)}" data-v="no">No</button></div>`}</article>`).join('')}</div>` : '<p class="vacio">Esta semana no hay nada claramente más barato en otro súper. Cada ticket nuevo afina los precios.</p>'}
       ${(c.ofertas || []).length ? `<h2 class="tit">Ofertas en lo vuestro <small>de esta semana</small></h2><div class="ofertas">${c.ofertas.slice(0, 8).map((o) => `<div class="ofe"><span><b>${esc(o.nombre)}</b><small>${esc(o.producto || '')}</small></span><em>${eur(o.precio)}<small>${esc(o.super)}</small></em></div>`).join('')}</div>` : ''}
       ${desp.length ? `<h2 class="tit">La despensa <small>sale sola de los tickets</small></h2><div class="desp">${desp.map((d) => { const ya = enCompra.has(plano(d.nombre)); return `<div class="dfila${d.toca ? ' toca' : ''}"><span><b>${esc(d.nombre)}</b><small>Lo compráis cada ${d.cadaDias} días · la última, hace ${d.pasan}</small></span>${ya ? '<em class="ya">En la compra</em>' : `<button class="b3${d.toca ? ' si' : ''}" data-a="reponer" data-id="${esc(d.id)}">Esta semana</button>`}</div>` }).join('')}</div>` : ''}
+      ${informeVista(c.informe)}
+    </div>`
+  }
+  // ---------------------------------------------------------------- El informe del mes (6 Dec, his ask)
+  // Last in the comparador: what went where, as bars that open with their products; the days you shopped, as a calendar
+  // you can touch; and Arzak's words (the memo of the month, redone each month by the PC). Numbers from the tickets only.
+  const md = (t) => esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+  function mdBloque(t) {
+    const out = []
+    let lista = null
+    for (const l of String(t || '').split('\n')) {
+      const ul = /^\s*-\s+(.*)/.exec(l), ol = /^\s*\d+\.\s+(.*)/.exec(l)
+      const tipo = ul ? 'ul' : ol ? 'ol' : null
+      if (tipo) { if (!lista || lista.tipo !== tipo) { lista = { tipo, items: [] }; out.push(lista) } lista.items.push((ul || ol)[1]); continue }
+      lista = null
+      if (l.trim()) out.push(l.trim())
+    }
+    return out.map((x) => (typeof x === 'string' ? `<p>${md(x)}</p>` : `<${x.tipo}>${x.items.map((i) => `<li>${md(i)}</li>`).join('')}</${x.tipo}>`)).join('')
+  }
+  const fechaCorta = (f) => `${cap(nombreDia(f))} ${fecha(f).getUTCDate()}`
+  function informeVista(inf) {
+    if (!inf || !Array.isArray(inf.porTipo) || !inf.porTipo.length) return ''
+    const sups = SUP_ORDEN.filter((s) => inf.porSuper && inf.porSuper[s])
+    const max = Math.max(...inf.porTipo.map((t) => t.eur), 1)
+    const tipos = inf.porTipo.filter((t) => t.eur >= 1).map((t) => {
+      const abierto = est.infoTipo === t.tipo
+      return `<div class="itipo${abierto ? ' abierto' : ''}"><button data-a="infoTipo" data-v="${esc(t.tipo)}" aria-expanded="${abierto}"><span class="n">${esc(t.tipo)}</span><span class="barra"><i style="width:${Math.max(2, Math.round((t.eur / max) * 100))}%"></i></span><b>${eur(t.eur)}</b><small>${t.pct} %</small></button>${abierto ? `<ul>${(t.top || []).map((p) => `<li><span>${esc(p.nombre)}</span><small>${p.veces === 1 ? 'una vez' : `${p.veces} veces`}</small><b>${eur(p.eur)}</b></li>`).join('')}</ul>` : ''}</div>`
+    }).join('')
+    // The calendar: Monday to Sunday, from the first day of the period to the last; a day you shopped has its dot,
+    // bigger the more you spent, in its supermarket's colour.
+    const porDia = {}
+    for (const v of inf.viajes || []) (porDia[v.fecha] = porDia[v.fecha] || []).push(v)
+    const maxDia = Math.max(...Object.values(porDia).map((vs) => vs.reduce((a, v) => a + v.total, 0)), 1)
+    const ini = fecha(inf.desde), fin = fecha(inf.hasta)
+    const celdas = []
+    for (let k = 0; k < (ini.getUTCDay() + 6) % 7; k++) celdas.push('<span class="vacio"></span>')
+    for (let d = new Date(ini); d <= fin; d.setUTCDate(d.getUTCDate() + 1)) {
+      const f = d.toISOString().slice(0, 10), vs = porDia[f]
+      if (!vs) { celdas.push(`<span class="dc">${d.getUTCDate()}</span>`); continue }
+      const tot = vs.reduce((a, v) => a + v.total, 0), tam = Math.round(14 + 18 * Math.sqrt(tot / maxDia))
+      celdas.push(`<button class="dc si${est.infoDia === f ? ' elegido' : ''}" data-a="infoDia" data-v="${f}" aria-label="${esc(fechaCorta(f))}: ${eur(tot)}"><i class="s${Math.max(0, sups.indexOf(vs[0].super))}" style="width:${tam}px;height:${tam}px"></i><em>${d.getUTCDate()}</em>${vs.length > 1 ? `<sup>${vs.length}</sup>` : ''}</button>`)
+    }
+    const dia = est.infoDia && porDia[est.infoDia]
+    const texto = (inf.secciones || []).map((s) => `<section class="itexto"><h3>${esc(s.titulo)}</h3>${mdBloque(s.texto)}</section>`).join('')
+    return `<div class="informe">
+      <h2 class="tit">El informe del mes <small>${esc(inf.etiqueta || '')}</small></h2>
+      <div class="mes"><div class="fila-mes"><span>Gastado</span><b>${eur(inf.total)}</b></div>
+        <p class="inums">${inf.tickets} tickets · ${inf.diasCompra} días de compra · ${eur(inf.ticketMedio)} de media</p>
+        <div class="barra-mes">${sups.map((s, i) => `<i class="s${i}" style="flex:${inf.porSuper[s]}"></i>`).join('')}</div>
+        <ul class="sup">${sups.map((s, i) => `<li><i class="s${i}"></i>${esc(s)}<b>${eur(inf.porSuper[s])}</b></li>`).join('')}</ul></div>
+      ${inf.corta ? `<p class="icorta">${md(inf.corta)}</p>` : ''}
+      <h3 class="isub">En qué se va <small>toca un tipo para ver sus productos</small></h3>
+      <div class="itipos">${tipos}</div>
+      <h3 class="isub">Cuándo compráis <small>toca un día</small></h3>
+      <div class="ical"><div class="ical-cab">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((x) => `<span>${x}</span>`).join('')}</div><div class="ical-dias">${celdas.join('')}</div></div>
+      <p class="idia">${dia ? `<b>${esc(fechaCorta(est.infoDia))}</b> · ${dia.map((v) => `${esc(v.super)} ${eur(v.total)}`).join(' + ')}` : 'Cada punto es un día de compra: más grande, más gasto.'}</p>
+      ${(inf.repetidos || []).length ? `<h3 class="isub">Lo que más repetís</h3><ul class="irep">${inf.repetidos.map((r) => `<li><span>${esc(r.nombre)}</span><small>${r.veces} días</small><b>${eur(r.eur)}</b></li>`).join('')}</ul>` : ''}
+      ${texto}
+      <p class="ipie">Hecho por Arzak con vuestros tickets. Cada mes, uno nuevo.</p>
     </div>`
   }
   // «Subir ticket» (A1): a photo of the ticket (or its PDF) to their Drive through the sheet; the PC reads it. A photo is
@@ -534,6 +593,8 @@
     if (a === 'aprobar') { if (await enviar('aprobar')) aviso('Semana aprobada: la compra está lista'); return }
     if (a === 'tacha') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.tachado = !x.tachado; pinta(); return enviar('compra', { op: x.tachado ? 'tachar' : 'destachar', id: x.id }) }
     // El comparador: a suggestion accepted or not (shown at once), and «Esta semana» from the despensa to the shopping.
+    if (a === 'infoTipo') { est.infoTipo = est.infoTipo === el.dataset.v ? null : el.dataset.v; return pinta() }
+    if (a === 'infoDia') { est.infoDia = est.infoDia === el.dataset.v ? null : el.dataset.v; return pinta() }
     if (a === 'sugerencia') {
       const sg = ((est.comparador && est.comparador.sugerencias) || []).find((y) => y.id === el.dataset.id)
       const op = el.dataset.v === 'aceptar' ? 'aceptar' : 'no'

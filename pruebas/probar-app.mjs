@@ -420,6 +420,40 @@ try {
     assert.deepEqual([x.cosa, x.seccion, x.de], ['Cosa de prueba', 'Lácteos y huevos', 'despensa'])
     assert.match(await texto('.desp'), /En la compra/)
   })
+  // 6 Dec, his ask: the month's report, last in the comparador, with charts to touch. Made-up figures (public repo).
+  await paso('el informe del mes: al final del comparador, barras que se abren, el calendario y las palabras de Arzak', async () => {
+    const c = H.get({ clave: 'casa-123', que: 'comparador' }).comparador
+    H.post({ clave: 'pc-456', accion: 'comparador', comparador: { ...c, informe: {
+      desde: '2026-01-05', hasta: '2026-02-03', etiqueta: '5 ene – 3 feb 2026', total: 100, tickets: 3, diasCompra: 2, ticketMedio: 33.33,
+      porSuper: { Mercadona: 70, Alcampo: 30 },
+      porTipo: [{ tipo: 'Carne', eur: 60, pct: 60, top: [{ nombre: 'Pollo de prueba', veces: 2, eur: 40 }, { nombre: 'Lomo de prueba', veces: 1, eur: 20 }] }, { tipo: 'Picoteo y dulces', eur: 40, pct: 40, top: [{ nombre: 'Pipas de prueba', veces: 3, eur: 40 }] }],
+      repetidos: [{ nombre: 'Pipas de prueba', veces: 3, eur: 40 }],
+      viajes: [{ fecha: '2026-01-09', dia: 'vie', super: 'Mercadona', total: 50 }, { fecha: '2026-01-09', dia: 'vie', super: 'Alcampo', total: 30 }, { fecha: '2026-01-20', dia: 'mar', super: 'Mercadona', total: 20 }],
+      corta: 'Gastasteis **100 €** de prueba.',
+      secciones: [{ titulo: 'Cómo compráis', texto: '- Tres tickets en dos días.' }, { titulo: 'Dónde se puede ahorrar, con lo que sé', texto: '1. **Menos pipas.** Unos **5 € al mes**.\n2. Otra idea.' }],
+    } } })
+    await toca('[data-a="act"]'); await espera(1500)
+    assert.ok(await ev(`(() => { const l = document.querySelector('.lista'); return l.lastElementChild.classList.contains('informe') })()`), 'el informe va el último')
+    assert.match(await texto('.informe'), /El informe del mes 5 ene – 3 feb 2026[\s\S]*100,00 €[\s\S]*3 tickets · 2 días de compra/)
+    assert.equal(await ev(`document.querySelector('.icorta b')?.textContent`), '100 €', 'las negritas del memo')
+    assert.equal(await ev(`document.querySelectorAll('.itipo').length`), 2)
+    await toca('[data-a="infoTipo"][data-v="Carne"]')
+    assert.match(await texto('.itipo.abierto'), /Pollo de prueba[\s\S]*2 veces[\s\S]*40,00 €/)
+    await toca('[data-a="infoTipo"][data-v="Picoteo y dulces"]')
+    assert.equal(await ev(`document.querySelectorAll('.itipo.abierto').length`), 1, 'uno abierto cada vez')
+    assert.equal(await ev(`document.querySelectorAll('.ical-dias button').length`), 2, 'dos días con compra')
+    assert.equal(await ev(`(() => { const d = [...document.querySelectorAll('.ical-dias > *')]; return d.findIndex((x) => x.textContent.trim() === '5') })()`), 0, 'el 5 de enero de 2026, lunes, abre la primera columna')
+    await toca('[data-a="infoDia"][data-v="2026-01-09"]')
+    assert.match(await texto('.idia'), /Viernes 9 · Mercadona 50,00 € \+ Alcampo 30,00 €/)
+    assert.match(await texto('.informe'), /Cómo compráis[\s\S]*Tres tickets en dos días[\s\S]*Dónde se puede ahorrar[\s\S]*Menos pipas/)
+    assert.equal(await ev(`document.querySelectorAll('.itexto ol li').length`), 2)
+    const anchos = await ev(`[...document.querySelectorAll('.informe *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'hidden' && !e.classList.contains('n')).length`)
+    assert.equal(anchos, 0, 'nada se sale de ancho')
+    await ev(`document.querySelector('.informe').scrollIntoView({ block: 'start' })`); await espera(300)
+    await foto('15b-informe')
+    await ev(`document.querySelector('.ical').scrollIntoView({ block: 'center' })`); await espera(300)
+    await foto('15c-informe-calendario')
+  })
   // 6 Dec, his idea: «Por súper», a block per shop with its sections; what goes elsewhere is tagged in the other views.
   await paso('por súper: lo de una sugerencia aceptada va a su súper, cada cosa una vez, con su etiqueta en las otras vistas', async () => {
     const lista = H.get({ clave: 'casa-123' }).compra.filter((x) => !x.quitado)
