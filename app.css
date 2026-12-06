@@ -278,3 +278,9 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
 .dfila em.ya{flex:none;font:600 10.5px 'Chakra Petch',sans-serif;letter-spacing:.1em;text-transform:uppercase;font-style:normal;color:#fff;background:var(--oro);padding:5px 9px}
 .dfila.toca b::after{content:' · toca';font:600 10px 'Chakra Petch',sans-serif;letter-spacing:.1em;color:var(--oro);text-transform:uppercase}
 @media (min-width:700px){ .sugs{grid-template-columns:1fr 1fr} }
+/* «Por súper» (6 Dec): a block per shop with its sections inside; a small gold tag on what goes to another shop */
+.super{margin-top:14px}
+.super-t{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 4px;padding:8px 0 6px;border-bottom:2px solid var(--tinta);font:600 15px 'Chakra Petch',sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.super-t small{font:400 12px 'JetBrains Mono',monospace;letter-spacing:0;text-transform:none;color:var(--suave)}
+.en-super{flex:none;margin-left:6px;font:600 9.5px 'Chakra Petch',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--oro);border:1px solid var(--oro);padding:2px 5px}
+.nota-super{margin:12px 0 0;font-size:13.5px;color:var(--suave)}

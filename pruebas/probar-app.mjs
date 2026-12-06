@@ -203,7 +203,7 @@ try {
     assert.match(await texto('.aprobado'), /Aprobada por Ana/)
     await foto('6-aprobada')
   })
-  // His pick (5 Dec): a shopping list never shows a product twice: one view at a time, «Por plato | Por pasillo».
+  // His pick (5 Dec): a shopping list never shows a product twice: one view at a time, «Por plato | Por sección | Por súper».
   const repetidos = () => ev(`(() => { const n = {}; document.querySelectorAll('.lista .caja').forEach((b) => { n[b.dataset.id] = (n[b.dataset.id] || 0) + 1 }); return Object.values(n) })()`)
   await paso('la compra: un interruptor entre por plato y por pasillo; en pantalla, cada producto una sola vez', async () => {
     await toca('[data-a="vista"][data-v="compra"]')
@@ -219,7 +219,7 @@ try {
     assert.equal(await ev(`document.querySelectorAll('details.seccion .ast').length`), 0, 'el asterisco, solo por plato')
     await foto('7-pasillo')
     await cdp('Page.reload'); await espera(2500)
-    assert.equal(await ev(`document.querySelector('[data-a="vistaCompra"][aria-pressed="true"]')?.textContent`), 'Por pasillo', 'recuerda la última vista')
+    assert.equal(await ev(`document.querySelector('[data-a="vistaCompra"][aria-pressed="true"]')?.textContent`), 'Por sección', 'recuerda la última vista')
     await toca('[data-a="vistaCompra"][data-v="plato"]')
     // His pick: a gold asterisk opens «también para…»; tapping the name still strikes (and the asterisk does not).
     assert.equal(await ev(`document.querySelectorAll('.grupo .tambien').length`), 0, 'nada de la línea larga')
@@ -365,6 +365,24 @@ try {
     const x = H.get({ clave: 'casa-123' }).compra.at(-1)
     assert.deepEqual([x.cosa, x.seccion, x.de], ['Cosa de prueba', 'Lácteos y huevos', 'despensa'])
     assert.match(await texto('.desp'), /En la compra/)
+  })
+  // 6 Dec, his idea: «Por súper», a block per shop with its sections; what goes elsewhere is tagged in the other views.
+  await paso('por súper: lo de una sugerencia aceptada va a su súper, cada cosa una vez, con su etiqueta en las otras vistas', async () => {
+    const lista = H.get({ clave: 'casa-123' }).compra.filter((x) => !x.quitado)
+    const cosa = lista.find((x) => /^[A-Za-zÁÉÍÓÚáéíóúñ]{5,}/.test(x.cosa))
+    const clave = cosa.cosa.split(/\s+/)[0].normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    const c = H.get({ clave: 'casa-123', que: 'comparador' }).comparador
+    H.post({ clave: 'pc-456', accion: 'comparador', comparador: { ...c, sugerencias: [{ id: 'prueba@Alcampo', tipo: 'otro súper', super: 'Alcampo', titulo: 'Prueba', texto: 'Prueba', ahorroMes: 1, estado: 'aceptada', claves: [clave] }] } })
+    await toca('[data-a="vista"][data-v="compra"]'); await toca('[data-a="act"]'); await espera(1500)
+    await toca('[data-a="vistaCompra"][data-v="super"]'); await espera(800)
+    assert.deepEqual(await ev(`[...document.querySelectorAll('[data-a="vistaCompra"]')].map((b) => b.textContent)`), ['Por plato', 'Por sección', 'Por súper'])
+    assert.deepEqual(await ev(`[...document.querySelectorAll('.super-t')].map((h) => h.firstChild.textContent)`), ['Mercadona', 'Alcampo'])
+    assert.ok(await ev(`Boolean([...document.querySelectorAll('.super')][1].querySelector('.caja[data-id="${cosa.id}"]'))`), 'la cosa, en el bloque de Alcampo')
+    assert.equal(await ev(`(() => { const n = {}; document.querySelectorAll('.lista .caja').forEach((b) => { n[b.dataset.id] = (n[b.dataset.id] || 0) + 1 }); return Object.values(n).every((v) => v === 1) })()`), true, 'cada cosa una sola vez')
+    await ev(`document.querySelectorAll('.super details').forEach((d) => { d.open = true }); 1`); await espera(300)
+    await foto('16-por-super')
+    await toca('[data-a="vistaCompra"][data-v="plato"]')
+    assert.match(await ev(`[...document.querySelectorAll('.item')].find((i) => i.querySelector('.caja[data-id="${cosa.id}"]'))?.querySelector('.en-super')?.textContent || ''`), /Alcampo/, 'su etiqueta en «Por plato»')
   })
   console.log('errores de la página:', errores.length ? errores : 'ninguno')
   if (errores.length) mal.push('errores de la página')
