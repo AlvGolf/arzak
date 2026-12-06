@@ -291,6 +291,17 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
 .super-t small{font:400 12px 'JetBrains Mono',monospace;letter-spacing:0;text-transform:none;color:var(--suave)}
 .en-super{flex:none;margin-left:6px;font:600 9.5px 'Chakra Petch',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--oro);border:1px solid var(--oro);padding:2px 5px}
 .nota-super{margin:12px 0 0;font-size:13.5px;color:var(--suave)}
+/* ¿De qué tamaño lo compráis? (6 Dec): the suggestion's card, with its three answers or the box for another size */
+.nota-tam{margin:0 0 8px;font-size:13px;color:var(--suave)}
+.sug.tam h4{margin-top:0}
+.sug.tam p b{font-family:'JetBrains Mono',monospace;font-weight:500}
+.sug.tam .prod{display:block;margin-top:2px;font-size:12px;color:var(--suave)}
+.sug.tam form{display:flex;gap:6px;margin-top:10px}
+.sug.tam form input{flex:1;min-width:0;padding:8px 10px}
+.sug.tam form button{border:1px solid var(--tinta);background:var(--tinta);color:#fff;padding:0 14px;min-height:42px;font:600 12px 'Chakra Petch',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.sug.tam .vuelve{margin-top:8px}
+.sug.tam .tam-v{text-transform:none;letter-spacing:.02em}
+.tam-mal{margin:6px 0 0;font-size:12.5px;color:#b4442f}
 /* «Aplicar cambios» (6 Dec): what waits in the phone for Arzak, and the bar that sends it all at once */
 .aplicar-barra{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fbf6ea;border-top:1px solid #ecdcb5}
 .aplicar-barra span{flex:1;font-size:13.5px;line-height:1.3;color:var(--suave)}

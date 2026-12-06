@@ -137,6 +137,22 @@ check('comparador: el PC lo escribe; aceptar o no una sugerencia queda con quié
   assert.equal(c.compra.find((x) => x.cosa === 'Leche').de, 'despensa')
 })
 
+check('el tamaño (6 dic): «sí» al propuesto, otro escrito y ordenado, «no lo sé»; lo que no es un tamaño no entra; el PC lo recoge', () => {
+  const a = cargar()
+  const tamanos = [{ id: 'pan', nombre: 'Pan de molde', propuesta: '450 g', estado: 'nueva' }, { id: 'aceite', nombre: 'Aceite', propuesta: '1 l', estado: 'nueva' }, { id: 'sobaos', nombre: 'Sobaos', propuesta: '340 g', estado: 'nueva' }]
+  a.post({ clave: 'pc-456', accion: 'comparador', comparador: { sugerencias: [], tamanos } })
+  let r = a.post({ clave: 'casa-123', accion: 'tamano', id: 'pan', op: 'si', por: 'Ana' })
+  assert.deepEqual([r.comparador.tamanos[0].estado, r.comparador.tamanos[0].formato, r.comparador.tamanos[0].por], ['si', '450 g', 'Ana'])
+  assert.match(a.post({ clave: 'casa-123', accion: 'tamano', id: 'aceite', op: 'otro', formato: 'grande' }).error, /cifra/)
+  r = a.post({ clave: 'casa-123', accion: 'tamano', id: 'aceite', op: 'otro', formato: ' 1,5L ', por: 'Ana' })
+  assert.equal(r.comparador.tamanos[1].formato, '1,5 l')
+  r = a.post({ clave: 'casa-123', accion: 'tamano', id: 'sobaos', op: 'nose', por: 'Ana' })
+  assert.deepEqual([r.comparador.tamanos[2].estado, r.comparador.tamanos[2].formato], ['nose', null])
+  assert.equal(a.post({ clave: 'casa-123', accion: 'tamano', id: 'no-esta', op: 'si' }).error, 'ya no está')
+  const ev = a.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.filter((e) => e.tipo === 'tamano')
+  assert.deepEqual(ev.map((e) => [e.datos.id, e.datos.op, e.datos.formato]), [['pan', 'si', '450 g'], ['aceite', 'otro', '1,5 l'], ['sobaos', 'nose', null]])
+})
+
 check('subir ticket: la foto va a la carpeta «Arzak · tickets» de Drive; solo el PC la lee; lo que no es foto o PDF, no', () => {
   const a = cargar()
   const datos = Buffer.from('ticket de prueba').toString('base64')

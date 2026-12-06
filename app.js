@@ -365,10 +365,42 @@
         <p class="ahorrado">${c.ahorrado ? `Ahorrado con lo aceptado: <b>${eur(c.ahorrado)} al mes</b>` : 'Ahorrado con lo aceptado: nada todavía'}</p></div>
       <h2 class="tit">Esta semana <small>${nuevas.length ? (nuevas.length === 1 ? 'una sugerencia' : `${nuevas.length} sugerencias`) : 'sin sugerencias'}</small></h2>
       ${nuevas.length ? `<div class="sugs">${nuevas.map((s) => `<article class="sug${s.estado === 'aceptada' ? ' si' : ''}"><div class="sug-cab"><span class="tipo">${esc(s.tipo || '')}</span><b class="ah">−${eur(s.ahorroMes)}<small>al mes</small></b></div><h4>${esc(s.titulo)}</h4><p>${esc(s.texto)}</p>${s.estado === 'aceptada' ? '<p class="dicho">Aceptada: Arzak la pone así en la compra.</p>' : `<div class="dos"><button class="b3 si" data-a="sugerencia" data-id="${esc(s.id)}" data-v="aceptar">Aceptar</button><button class="b3" data-a="sugerencia" data-id="${esc(s.id)}" data-v="no">No</button></div>`}</article>`).join('')}</div>` : '<p class="vacio">Esta semana no hay nada claramente más barato en otro súper. Cada ticket nuevo afina los precios.</p>'}
+      ${tamanosVista(c)}
       ${(c.ofertas || []).length ? `<h2 class="tit">Ofertas en lo vuestro <small>de esta semana</small></h2><div class="ofertas">${c.ofertas.slice(0, 8).map((o) => `<div class="ofe"><span><b>${esc(o.nombre)}</b><small>${esc(o.producto || '')}</small></span><em>${eur(o.precio)}<small>${esc(o.super)}</small></em></div>`).join('')}</div>` : ''}
       ${desp.length ? `<h2 class="tit">La despensa <small>sale sola de los tickets</small></h2><div class="desp">${desp.map((d) => { const ya = enCompra.has(plano(d.nombre)); return `<div class="dfila${d.toca ? ' toca' : ''}"><span><b>${esc(d.nombre)}</b><small>Lo compráis cada ${d.cadaDias} días · la última, hace ${d.pasan}</small></span>${ya ? '<em class="ya">En la compra</em>' : `<button class="b3${d.toca ? ' si' : ''}" data-a="reponer" data-id="${esc(d.id)}">Esta semana</button>`}</div>` }).join('')}</div>` : ''}
       ${informeVista(c.informe)}
     </div>`
+  }
+  // ---------------------------------------------------------------- ¿De qué tamaño lo compráis? (6 Dec)
+  // The tickets almost never say how much a package holds. Four at a time, what you buy most first: «Sí» to the size
+  // Ahorramás sells, «Otro tamaño» with yours, or «No lo sé» (never asked again). With it the PC compares by the kilo
+  // or the litre, redoes the comparador at once and the next ones come.
+  function tamanosVista(c) {
+    const ts = (c.tamanos || []).filter((t) => !t.estado || t.estado === 'nueva')
+    if (!ts.length) return ''
+    const total = ts.length + (Number(c.tamanosQuedan) || 0)
+    return `<h2 class="tit">¿De qué tamaño lo compráis? <small>${total > ts.length ? `${ts.length} de ${total}` : ts.length === 1 ? 'uno por confirmar' : `${ts.length} por confirmar`}</small></h2>
+      <p class="nota-tam">Los tickets casi nunca dicen el tamaño. Con él, Arzak compara por kilo o por litro. Se pregunta una sola vez.</p>
+      <div class="sugs">${ts.map((t) => `<article class="sug tam"><h4>${esc(t.nombre)}</h4><p>En Ahorramás: <b>${esc(t.propuesta)}</b><small class="prod">${esc(t.producto || '')}</small></p>${est.tamOtro === t.id
+        ? `<form data-f="tamano" data-id="${esc(t.id)}"><input name="t" placeholder="Por ejemplo, 800 g o 1 l" autocomplete="off" enterkeyhint="send" aria-label="El tamaño con que compráis ${esc(t.nombre)}"><button type="submit">Guardar</button></form>${est.tamMal === t.id ? '<p class="tam-mal">Escribe la cifra y la unidad: 800 g, 1 kg, 1,5 l…</p>' : ''}<button class="b3 vuelve" data-a="tamano" data-id="${esc(t.id)}" data-v="cancela">Volver</button>`
+        : `<div class="dos"><button class="b3 si" data-a="tamano" data-id="${esc(t.id)}" data-v="si">Sí, <span class="tam-v">${esc(t.propuesta)}</span></button><button class="b3" data-a="tamano" data-id="${esc(t.id)}" data-v="otro">Otro tamaño</button><button class="b3" data-a="tamano" data-id="${esc(t.id)}" data-v="nose">No lo sé</button></div>`}</article>`).join('')}</div>`
+  }
+  /** A typed size, tidy: «800g» → «800 g», «1,5 L» → «1,5 l»; not a size → ''. The sheet checks it again. */
+  function tamanoEscrito(v) {
+    const s = String(v || '').toLowerCase().replace(/\s+/g, ' ').trim()
+    const m = s.length <= 20 && /^(?:(\d+) ?[x×] ?)?(\d+(?:[.,]\d+)?) ?(kg|gr|g|ml|cl|l)$/.exec(s)
+    return m && Number(m[2].replace(',', '.')) > 0 ? `${m[1] ? `${m[1]} x ` : ''}${m[2]} ${m[3] === 'gr' ? 'g' : m[3]}` : ''
+  }
+  async function contestaTamano(id, op, formato = '') {
+    const t = ((est.comparador && est.comparador.tamanos) || []).find((y) => y.id === id)
+    if (!t) return
+    t.estado = op
+    est.tamOtro = null
+    est.tamMal = null
+    pinta()
+    const ok = await enviar('tamano', { id, op, formato })
+    if (ok) aviso(op === 'nose' ? `${t.nombre}: no volverá a salir` : `${t.nombre}: ${op === 'si' ? t.propuesta : formato}. Arzak recalcula el comparador en unos minutos`)
+    else { t.estado = 'nueva'; pinta() }
   }
   // ---------------------------------------------------------------- El informe del mes (6 Dec, his ask)
   // Last in the comparador: what went where, as bars that open with their products; the days you shopped, as a calendar
@@ -604,6 +636,12 @@
       if (ok) aviso(op === 'aceptar' ? 'Aceptada: Arzak la tendrá en cuenta en la compra' : 'Descartada: no volverá a salir')
       return
     }
+    if (a === 'tamano') {
+      const v = el.dataset.v
+      if (v === 'otro') { est.tamOtro = el.dataset.id; est.tamMal = null; pinta(); const i = document.querySelector('form[data-f="tamano"] input'); if (i) i.focus(); return }
+      if (v === 'cancela') { est.tamOtro = null; est.tamMal = null; return pinta() }
+      return contestaTamano(el.dataset.id, v === 'si' ? 'si' : 'nose')
+    }
     if (a === 'reponer') {
       const d = ((est.comparador && est.comparador.despensa) || []).find((y) => y.id === el.dataset.id)
       if (!d) return
@@ -686,6 +724,14 @@
       fn.t.value = ''
       pend().notas.push(v); guardaPend(); pinta()
       aviso('Apuntado. Va a Arzak al pulsar «Aplicar cambios»')
+      return
+    }
+    const ft = e.target.closest('form[data-f="tamano"]')
+    if (ft) {
+      e.preventDefault()
+      const v = tamanoEscrito(ft.t.value)
+      if (!v) { const escrito = ft.t.value; est.tamMal = ft.dataset.id; pinta(); const i = document.querySelector('form[data-f="tamano"] input'); if (i) { i.value = escrito; i.focus() } return }
+      contestaTamano(ft.dataset.id, 'otro', v)
       return
     }
     const fc = e.target.closest('form[data-f="cant"]')

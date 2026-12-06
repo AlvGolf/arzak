@@ -420,6 +420,40 @@ try {
     assert.deepEqual([x.cosa, x.seccion, x.de], ['Cosa de prueba', 'Lácteos y huevos', 'despensa'])
     assert.match(await texto('.desp'), /En la compra/)
   })
+  // 6 Dec, his yes: four sizes at a time, «Sí», «Otro tamaño» or «No lo sé». Made-up products (public repo).
+  await paso('el tamaño: «Sí» al propuesto, otro escrito (lo mal escrito avisa y no se envía) y «No lo sé»; cada uno llega a la hoja', async () => {
+    const c = H.get({ clave: 'casa-123', que: 'comparador' }).comparador
+    H.post({ clave: 'pc-456', accion: 'comparador', comparador: { ...c, tamanosQuedan: 5, tamanos: [
+      { id: 'prueba-a', nombre: 'Producto A', propuesta: '450 g', producto: 'MARCA Producto A 450 g', estado: 'nueva' },
+      { id: 'prueba-b', nombre: 'Producto B', propuesta: '1 l', producto: 'MARCA Producto B 1 l', estado: 'nueva' },
+      { id: 'prueba-c', nombre: 'Producto C', propuesta: '250 g', producto: 'MARCA Producto C 250 g', estado: 'nueva' },
+    ] } })
+    await toca('[data-a="act"]'); await espera(1500)
+    assert.match(await ev(`[...document.querySelectorAll('h2.tit')].map((h) => h.textContent).join('|')`), /¿De qué tamaño lo compráis\? 3 de 8/)
+    assert.equal(await ev(`document.querySelectorAll('.sug.tam').length`), 3)
+    assert.match(await texto('.sug.tam'), /Producto A[\s\S]*En Ahorramás: 450 g/)
+    await ev(`document.querySelector('.sug.tam').scrollIntoView({ block: 'center' })`); await espera(300)
+    await foto('16-tamanos')
+    await toca('[data-a="tamano"][data-id="prueba-a"][data-v="si"]'); await espera(900)
+    let t = H.get({ clave: 'casa-123', que: 'comparador' }).comparador.tamanos
+    assert.deepEqual([t[0].estado, t[0].formato], ['si', '450 g'])
+    assert.equal(await ev(`document.querySelectorAll('.sug.tam').length`), 2, 'la contestada se va')
+    await toca('[data-a="tamano"][data-id="prueba-b"][data-v="otro"]'); await espera(300)
+    assert.equal(await ev(`document.activeElement?.name`), 't', 'la caja, lista para escribir')
+    await ev(`(() => { const f = document.querySelector('form[data-f="tamano"]'); f.t.value = 'grande'; f.requestSubmit() })()`); await espera(500)
+    assert.match(await texto('.tam-mal'), /cifra y la unidad/)
+    assert.equal(H.get({ clave: 'casa-123', que: 'comparador' }).comparador.tamanos[1].estado, 'nueva', 'lo mal escrito no se envía')
+    await foto('17-tamano-otro')
+    await ev(`(() => { const f = document.querySelector('form[data-f="tamano"]'); f.t.value = '1,5L'; f.requestSubmit() })()`); await espera(900)
+    t = H.get({ clave: 'casa-123', que: 'comparador' }).comparador.tamanos
+    assert.deepEqual([t[1].estado, t[1].formato], ['otro', '1,5 l'])
+    await toca('[data-a="tamano"][data-id="prueba-c"][data-v="nose"]'); await espera(900)
+    t = H.get({ clave: 'casa-123', que: 'comparador' }).comparador.tamanos
+    assert.deepEqual([t[2].estado, t[2].formato], ['nose', null])
+    assert.equal(await ev(`document.querySelectorAll('.sug.tam').length`), 0)
+    const evs = H.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.filter((e) => e.tipo === 'tamano')
+    assert.deepEqual(evs.map((e) => e.datos.op), ['si', 'otro', 'nose'])
+  })
   // 6 Dec, his ask: the month's report, last in the comparador, with charts to touch. Made-up figures (public repo).
   await paso('el informe del mes: al final del comparador, barras que se abren, el calendario y las palabras de Arzak', async () => {
     const c = H.get({ clave: 'casa-123', que: 'comparador' }).comparador

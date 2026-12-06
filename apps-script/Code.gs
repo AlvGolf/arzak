@@ -146,6 +146,15 @@ function carpetaTickets_() {
   return it.hasNext() ? it.next() : DriveApp.createFolder('Arzak · tickets');
 }
 
+/** Un tamaño escrito: «800g», «1,5 L», «4 x 125 g» → «800 g», «1,5 l», «4 x 125 g»; sin cifra o sin unidad → null. */
+function tamano_(t) {
+  const s = String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!s || s.length > 20) return null;
+  const m = /^(?:(\d+) ?[x×] ?)?(\d+(?:[.,]\d+)?) ?(kg|gr|g|ml|cl|l)$/.exec(s);
+  if (!m || !(Number(m[2].replace(',', '.')) > 0)) return null;
+  return (m[1] ? m[1] + ' x ' : '') + m[2] + ' ' + (m[3] === 'gr' ? 'g' : m[3]);
+}
+
 /** Una cosa de la compra que viene del PC: con su id fijo. */
 function cosa_(x, i) {
   return { id: limpio_(x.id || 'a' + i, 40), cosa: limpio_(x.cosa, 60), cantidad: limpio_(x.cantidad, 30), seccion: limpio_(x.seccion, 30) || 'Otros', platos: (x.platos || []).map((p) => limpio_(p, 90)).slice(0, 6), de: 'arzak', tachado: false };
@@ -253,6 +262,26 @@ function actuar_(q, d) {
     x.por = quienDice_(d.por, q);
     escribir_('comparador', c);
     apuntar_('sugerencia', '', { id: x.id, op: op, por: x.por });
+    return { ok: true, comparador: c };
+  }
+  // El comparador: de qué tamaño compráis algo (6 dic). «si» al tamaño que propone, «otro» con el vuestro o «nose»
+  // (no vuelve a preguntarse). Con el tamaño, el PC compara por kilo o por litro.
+  if (accion === 'tamano') {
+    const c = leer_('comparador', null);
+    const x = c && (c.tamanos || []).find((t) => t.id === limpio_(d.id, 60));
+    if (!x) return { ok: false, error: 'ya no está' };
+    const op = String(d.op || '');
+    let formato = null;
+    if (op === 'si') formato = tamano_(x.propuesta);
+    else if (op === 'otro') {
+      formato = tamano_(d.formato);
+      if (!formato) throw new Error('escribe el tamaño con su cifra, por ejemplo 800 g o 1 l');
+    } else if (op !== 'nose') throw new Error('operación desconocida');
+    x.estado = op;
+    x.formato = formato;
+    x.por = quienDice_(d.por, q);
+    escribir_('comparador', c);
+    apuntar_('tamano', '', { id: x.id, op: op, formato: formato, por: x.por });
     return { ok: true, comparador: c };
   }
   // «Subir ticket»: la foto (o el PDF) del ticket, a una carpeta de vuestro Drive; el PC la recoge y la lee.
