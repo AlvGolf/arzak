@@ -404,63 +404,24 @@
     if (ok) aviso(op === 'nose' ? `${t.nombre}: no volverá a salir` : `${t.nombre}: ${op === 'si' ? t.propuesta : formato}. Arzak recalcula el comparador en unos minutos`)
     else { t.estado = 'nueva'; pinta() }
   }
-  // ---------------------------------------------------------------- El informe del mes (6 Dec, his ask)
-  // Last in the comparador: what went where, as bars that open with their products; the days you shopped, as a calendar
-  // you can touch; and Arzak's words (the memo of the month, redone each month by the PC). Numbers from the tickets only.
-  const md = (t) => esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-  function mdBloque(t) {
-    const out = []
-    let lista = null
-    for (const l of String(t || '').split('\n')) {
-      const ul = /^\s*-\s+(.*)/.exec(l), ol = /^\s*\d+\.\s+(.*)/.exec(l)
-      const tipo = ul ? 'ul' : ol ? 'ol' : null
-      if (tipo) { if (!lista || lista.tipo !== tipo) { lista = { tipo, items: [] }; out.push(lista) } lista.items.push((ul || ol)[1]); continue }
-      lista = null
-      if (l.trim()) out.push(l.trim())
-    }
-    return out.map((x) => (typeof x === 'string' ? `<p>${md(x)}</p>` : `<${x.tipo}>${x.items.map((i) => `<li>${md(i)}</li>`).join('')}</${x.tipo}>`)).join('')
+  // ---------------------------------------------------------------- El informe del mes, animado (7 Dec, his pick: B)
+  // Last in the comparador: the month told as a short film of line drawings (informe.js), from the script the PC fills
+  // with the code's numbers (comparador.informe.guion). An older comparador without it says the film is on its way;
+  // the old charts are gone. The box itself is put in by pinta(), so it keeps playing across the app's redraws.
+  const guionDe = (inf) => {
+    const g = inf && inf.guion
+    if (Array.isArray(g)) return { escenas: g, resumen: inf.resumen, periodo: inf.etiqueta || '', mes: inf.mes || '' }
+    return g && typeof g === 'object' && Array.isArray(g.escenas) && g.escenas.length ? g : null
   }
-  const fechaCorta = (f) => `${cap(nombreDia(f))} ${fecha(f).getUTCDate()}`
   function informeVista(inf) {
-    if (!inf || !Array.isArray(inf.porTipo) || !inf.porTipo.length) return ''
-    const sups = SUP_ORDEN.filter((s) => inf.porSuper && inf.porSuper[s])
-    const max = Math.max(...inf.porTipo.map((t) => t.eur), 1)
-    const tipos = inf.porTipo.filter((t) => t.eur >= 1).map((t) => {
-      const abierto = est.infoTipo === t.tipo
-      return `<div class="itipo${abierto ? ' abierto' : ''}"><button data-a="infoTipo" data-v="${esc(t.tipo)}" aria-expanded="${abierto}"><span class="n">${esc(t.tipo)}</span><span class="barra"><i style="width:${Math.max(2, Math.round((t.eur / max) * 100))}%"></i></span><b>${eur(t.eur)}</b><small>${t.pct} %</small></button>${abierto ? `<ul>${(t.top || []).map((p) => `<li><span>${esc(p.nombre)}</span><small>${p.veces === 1 ? 'una vez' : `${p.veces} veces`}</small><b>${eur(p.eur)}</b></li>`).join('')}</ul>` : ''}</div>`
-    }).join('')
-    // The calendar: Monday to Sunday, from the first day of the period to the last; a day you shopped has its dot,
-    // bigger the more you spent, in its supermarket's colour.
-    const porDia = {}
-    for (const v of inf.viajes || []) (porDia[v.fecha] = porDia[v.fecha] || []).push(v)
-    const maxDia = Math.max(...Object.values(porDia).map((vs) => vs.reduce((a, v) => a + v.total, 0)), 1)
-    const ini = fecha(inf.desde), fin = fecha(inf.hasta)
-    const celdas = []
-    for (let k = 0; k < (ini.getUTCDay() + 6) % 7; k++) celdas.push('<span class="vacio"></span>')
-    for (let d = new Date(ini); d <= fin; d.setUTCDate(d.getUTCDate() + 1)) {
-      const f = d.toISOString().slice(0, 10), vs = porDia[f]
-      if (!vs) { celdas.push(`<span class="dc">${d.getUTCDate()}</span>`); continue }
-      const tot = vs.reduce((a, v) => a + v.total, 0), tam = Math.round(14 + 18 * Math.sqrt(tot / maxDia))
-      celdas.push(`<button class="dc si${est.infoDia === f ? ' elegido' : ''}" data-a="infoDia" data-v="${f}" aria-label="${esc(fechaCorta(f))}: ${eur(tot)}"><i class="s${Math.max(0, sups.indexOf(vs[0].super))}" style="width:${tam}px;height:${tam}px"></i><em>${d.getUTCDate()}</em>${vs.length > 1 ? `<sup>${vs.length}</sup>` : ''}</button>`)
-    }
-    const dia = est.infoDia && porDia[est.infoDia]
-    const texto = (inf.secciones || []).map((s) => `<section class="itexto"><h3>${esc(s.titulo)}</h3>${mdBloque(s.texto)}</section>`).join('')
-    return `<div class="informe">
-      <h2 class="tit">El informe del mes <small>${esc(inf.etiqueta || '')}</small></h2>
-      <div class="mes"><div class="fila-mes"><span>Gastado</span><b>${eur(inf.total)}</b></div>
-        <p class="inums">${inf.tickets} tickets · ${inf.diasCompra} días de compra · ${eur(inf.ticketMedio)} de media</p>
-        <div class="barra-mes">${sups.map((s, i) => `<i class="s${i}" style="flex:${inf.porSuper[s]}"></i>`).join('')}</div>
-        <ul class="sup">${sups.map((s, i) => `<li><i class="s${i}"></i>${esc(s)}<b>${eur(inf.porSuper[s])}</b></li>`).join('')}</ul></div>
-      ${inf.corta ? `<p class="icorta">${md(inf.corta)}</p>` : ''}
-      <h3 class="isub">En qué se va <small>toca un tipo para ver sus productos</small></h3>
-      <div class="itipos">${tipos}</div>
-      <h3 class="isub">Cuándo compráis <small>toca un día</small></h3>
-      <div class="ical"><div class="ical-cab">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((x) => `<span>${x}</span>`).join('')}</div><div class="ical-dias">${celdas.join('')}</div></div>
-      <p class="idia">${dia ? `<b>${esc(fechaCorta(est.infoDia))}</b> · ${dia.map((v) => `${esc(v.super)} ${eur(v.total)}`).join(' + ')}` : 'Cada punto es un día de compra: más grande, más gasto.'}</p>
-      ${(inf.repetidos || []).length ? `<h3 class="isub">Lo que más repetís</h3><ul class="irep">${inf.repetidos.map((r) => `<li><span>${esc(r.nombre)}</span><small>${r.veces} días</small><b>${eur(r.eur)}</b></li>`).join('')}</ul>` : ''}
-      ${texto}
-      <p class="ipie">Hecho por Arzak con vuestros tickets. Cada mes, uno nuevo.</p>
-    </div>`
+    if (!inf) return ''
+    if (!guionDe(inf) || !window.ArzakInforme) return '<div class="informe-anim"><p class="iv-llega">El informe animado llega con el próximo cálculo del comparador.</p></div>'
+    return '<div class="informe-anim" id="informe-anim"></div>'
+  }
+  const montaInforme = () => {
+    if (!window.ArzakInforme) return
+    const sitio = est.vista === 'comparador' ? $('informe-anim') : null
+    window.ArzakInforme.monta(sitio, sitio && guionDe(est.comparador && est.comparador.informe), { esc, SUP_ORDEN })
   }
   // «Subir ticket» (A1): a photo of the ticket (or its PDF) to their Drive through the sheet; the PC reads it. A photo is
   // made smaller first (the long side to 1800 px, JPEG), so it travels fast and the text stays readable.
@@ -527,6 +488,7 @@
         <div class="chips">${CHIPS.map((c) => `<button class="chip" data-a="chip" data-c="${esc(c)}" aria-pressed="${est.chip === c}">${esc(c)}</button>`).join('')}</div>
         <textarea id="cambio" rows="2" placeholder="O escríbelo: «mejor pasta», «el jueves cenamos fuera»">${esc(hojaK ? (est.pend.cambios[hojaK] || (est.datos?.estado?.cambios || {})[hojaK] || est.chip || '') : '')}</textarea>
         <div class="chips"><button class="chip si" data-a="envia">Apuntar el cambio</button><button class="chip" data-a="cierra">Cancelar</button></div></section>`
+    montaInforme()
     if ($('cuerpo')) $('cuerpo').scrollTop = top
     if (s && est.vista === 'menu') arrastre()
   }
@@ -627,8 +589,6 @@
     if (a === 'aprobar') { if (await enviar('aprobar')) aviso('Semana aprobada: la compra está lista'); return }
     if (a === 'tacha') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.tachado = !x.tachado; pinta(); return enviar('compra', { op: x.tachado ? 'tachar' : 'destachar', id: x.id }) }
     // El comparador: a suggestion accepted or not (shown at once), and «Esta semana» from the despensa to the shopping.
-    if (a === 'infoTipo') { est.infoTipo = est.infoTipo === el.dataset.v ? null : el.dataset.v; return pinta() }
-    if (a === 'infoDia') { est.infoDia = est.infoDia === el.dataset.v ? null : el.dataset.v; return pinta() }
     if (a === 'sugerencia') {
       const sg = ((est.comparador && est.comparador.sugerencias) || []).find((y) => y.id === el.dataset.id)
       const op = el.dataset.v === 'aceptar' ? 'aceptar' : 'no'

@@ -466,39 +466,43 @@ try {
     const evs = H.get({ clave: 'pc-456', que: 'eventos', desde: 0 }).eventos.filter((e) => e.tipo === 'tamano')
     assert.deepEqual(evs.map((e) => e.datos.op), ['si', 'otro', 'nose'])
   })
-  // 6 Dec, his ask: the month's report, last in the comparador, with charts to touch. Made-up figures (public repo).
-  await paso('el informe del mes: al final del comparador, barras que se abren, el calendario y las palabras de Arzak', async () => {
+  // 7 Dec, his pick (B «Dibujos que cuentan»): the month's report as a short film of line drawings, last in the
+  // comparador, from the script the PC fills (informe.guion). Made-up figures only (public repo).
+  await paso('el informe del mes, animado: al final del comparador, arranca al verse, pausa, pasa de escena, el resumen; sin guion, una línea', async () => {
     const c = H.get({ clave: 'casa-123', que: 'comparador' }).comparador
-    H.post({ clave: 'pc-456', accion: 'comparador', comparador: { ...c, informe: {
-      desde: '2026-01-05', hasta: '2026-02-03', etiqueta: '5 ene – 3 feb 2026', total: 100, tickets: 3, diasCompra: 2, ticketMedio: 33.33,
-      porSuper: { Mercadona: 70, Alcampo: 30 },
-      porTipo: [{ tipo: 'Carne', eur: 60, pct: 60, top: [{ nombre: 'Pollo de prueba', veces: 2, eur: 40 }, { nombre: 'Lomo de prueba', veces: 1, eur: 20 }] }, { tipo: 'Picoteo y dulces', eur: 40, pct: 40, top: [{ nombre: 'Pipas de prueba', veces: 3, eur: 40 }] }],
-      repetidos: [{ nombre: 'Pipas de prueba', veces: 3, eur: 40 }],
-      viajes: [{ fecha: '2026-01-09', dia: 'vie', super: 'Mercadona', total: 50 }, { fecha: '2026-01-09', dia: 'vie', super: 'Alcampo', total: 30 }, { fecha: '2026-01-20', dia: 'mar', super: 'Mercadona', total: 20 }],
-      corta: 'Gastasteis **100 €** de prueba.',
-      secciones: [{ titulo: 'Cómo compráis', texto: '- Tres tickets en dos días.' }, { titulo: 'Dónde se puede ahorrar, con lo que sé', texto: '1. **Menos pipas.** Unos **5 € al mes**.\n2. Otra idea.' }],
-    } } })
+    const guion = { version: 1, mes: '2026-01', periodo: '5 ene – 3 feb 2026', escenas: [
+      { id: 'portada', tipo: 'portada', dur: 5, titulo: 'Vuestra compra de enero', sub: 'Del 5 de enero al 3 de febrero', linea: 'Una prueba.' },
+      { id: 'total', tipo: 'contador', dur: 8, antes: 'Este mes gastasteis', cifra: 100, tickets: 3, dias: 2, datos: [{ k: 'A la semana', n: 23, dec: 0, pre: 'unos ' }, { k: 'Por ticket, de media', n: 33.33, dec: 2, pre: '' }] },
+      { id: 'supers', tipo: 'reparto', dur: 8, titulo: 'Casi todo, en Mercadona', partes: [{ nombre: 'Mercadona', eur: 70, pct: 70, tickets: 2 }, { nombre: 'Alcampo', eur: 30, pct: 30, tickets: 1 }], frase: 'Una frase de prueba.' },
+      { id: 'repetidos', tipo: 'repetidos', dur: 9, titulo: 'Lo que más repetís', items: [{ nombre: 'Pipas de prueba', veces: 3, unidad: 'bolsas', eur: 4, icono: 'bolsa' }], frase: 'Otra frase.' },
+      { id: 'idea', tipo: 'texto', dur: 6, titulo: 'Una idea <sin dibujo>', frase: 'Llegará con su dibujo.' },
+    ], resumen: { titulo: 'Enero, en corto', puntos: [{ k: 'Gastado', v: '100,00 €', d: '3 tickets en 2 días' }] } }
+    H.post({ clave: 'pc-456', accion: 'comparador', comparador: { ...c, informe: { desde: '2026-01-05', hasta: '2026-02-03', guion } } })
     await toca('[data-a="act"]'); await espera(1500)
-    assert.ok(await ev(`(() => { const l = document.querySelector('.lista'); return l.lastElementChild.classList.contains('informe') })()`), 'el informe va el último')
-    assert.match(await texto('.informe'), /El informe del mes 5 ene – 3 feb 2026[\s\S]*100,00 €[\s\S]*3 tickets · 2 días de compra/)
-    assert.equal(await ev(`document.querySelector('.icorta b')?.textContent`), '100 €', 'las negritas del memo')
-    assert.equal(await ev(`document.querySelectorAll('.itipo').length`), 2)
-    await toca('[data-a="infoTipo"][data-v="Carne"]')
-    assert.match(await texto('.itipo.abierto'), /Pollo de prueba[\s\S]*2 veces[\s\S]*40,00 €/)
-    await toca('[data-a="infoTipo"][data-v="Picoteo y dulces"]')
-    assert.equal(await ev(`document.querySelectorAll('.itipo.abierto').length`), 1, 'uno abierto cada vez')
-    assert.equal(await ev(`document.querySelectorAll('.ical-dias button').length`), 2, 'dos días con compra')
-    assert.equal(await ev(`(() => { const d = [...document.querySelectorAll('.ical-dias > *')]; return d.findIndex((x) => x.textContent.trim() === '5') })()`), 0, 'el 5 de enero de 2026, lunes, abre la primera columna')
-    await toca('[data-a="infoDia"][data-v="2026-01-09"]')
-    assert.match(await texto('.idia'), /Viernes 9 · Mercadona 50,00 € \+ Alcampo 30,00 €/)
-    assert.match(await texto('.informe'), /Cómo compráis[\s\S]*Tres tickets en dos días[\s\S]*Dónde se puede ahorrar[\s\S]*Menos pipas/)
-    assert.equal(await ev(`document.querySelectorAll('.itexto ol li').length`), 2)
-    const anchos = await ev(`[...document.querySelectorAll('.informe *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'hidden' && !e.classList.contains('n')).length`)
-    assert.equal(anchos, 0, 'nada se sale de ancho')
-    await ev(`document.querySelector('.informe').scrollIntoView({ block: 'start' })`); await espera(300)
+    assert.ok(await ev(`(() => { const l = document.querySelector('.lista'); return l.lastElementChild.classList.contains('informe-anim') && Boolean(l.lastElementChild.querySelector('.iv')) })()`), 'el informe va el último')
+    assert.equal(await ev(`document.querySelectorAll('.itipo, .ical, .irep').length`), 0, 'nada de la vista vieja')
+    await ev(`document.querySelector('.iv').scrollIntoView({ block: 'end' })`); await espera(1500)
+    let e = await ev('ArzakInforme.reproductor.estado()')
+    assert.ok(e.visto && e.sonando && e.t > 500 && e.total === 5, `arranca al verse ${JSON.stringify(e)}`)
+    const tocaCaja = async (fx) => { const r = await ev(`(() => { const r = document.querySelector('.iv').getBoundingClientRect(); return [r.x + r.width * ${fx}, r.y + r.height * 0.55] })()`); await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: r[0], y: r[1] }] }); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await espera(300) }
+    await tocaCaja(0.5)
+    e = await ev('ArzakInforme.reproductor.estado()')
+    assert.equal(e.sonando, false, 'el centro pausa')
+    await tocaCaja(0.9)
+    assert.equal((await ev('ArzakInforme.reproductor.estado()')).escena, 1, 'el lado derecho pasa')
+    await ev('ArzakInforme.reproductor.ir(3, 9000)'); await espera(200)
+    assert.match(await texto('.iv-escena'), /Pipas ×3[\s\S]*4,00/)
+    assert.doesNotMatch(await texto('.iv-escena'), /días/, 'veces compradas, no días')
     await foto('15b-informe')
-    await ev(`document.querySelector('.ical').scrollIntoView({ block: 'center' })`); await espera(300)
-    await foto('15c-informe-calendario')
+    await ev('ArzakInforme.reproductor.ir(4, 6000)'); await espera(200)
+    assert.match(await texto('.iv-txt h2'), /Una idea <sin dibujo>/, 'el texto del guion, escapado')
+    await ev('ArzakInforme.reproductor.fin()'); await espera(700)
+    assert.match(await texto('.iv-fin'), /Enero, en corto[\s\S]*100,00 €[\s\S]*Volver a ver/)
+    await foto('15c-informe-resumen')
+    // an older comparador, without the script: a short line, never the old charts
+    H.post({ clave: 'pc-456', accion: 'comparador', comparador: { ...c, informe: { desde: '2026-01-05', hasta: '2026-02-03', total: 100, porTipo: [{ tipo: 'Carne', eur: 100, pct: 100 }] } } })
+    await toca('[data-a="act"]'); await espera(1500)
+    assert.equal(await texto('.informe-anim'), 'El informe animado llega con el próximo cálculo del comparador.')
   })
   // 6 Dec, his idea: «Por súper», a block per shop with its sections; what goes elsewhere is tagged in the other views.
   await paso('por súper: lo de una sugerencia aceptada va a su súper, cada cosa una vez, con su etiqueta en las otras vistas', async () => {
