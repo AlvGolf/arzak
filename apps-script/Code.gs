@@ -223,7 +223,7 @@ function actuar_(q, d) {
   if (accion === 'plato') {
     const p = leer_('platos', null) || { catalogo: [], probar: [] };
     const op = String(d.op || '');
-    const id = limpio_(d.id, 40);
+    const id = limpio_(d.id, 70); // 70, como el PC (7 dic: con 40, los platos de nombre largo daban «ya no está»)
     const buscar = (lista) => (p[lista] || []).find((x) => x.id === id);
     // Las marcas de un plato, validadas una a una; «unico» (6 dic): plato único, que se sirve solo, sin otro plato.
     const marcar = (x, c) => {
@@ -264,7 +264,7 @@ function actuar_(q, d) {
   // El comparador: aceptar o no una sugerencia de ahorro.
   if (accion === 'sugerencia') {
     const c = leer_('comparador', null);
-    const x = c && (c.sugerencias || []).find((s) => s.id === limpio_(d.id, 40));
+    const x = c && (c.sugerencias || []).find((s) => s.id === limpio_(d.id, 70));
     if (!x) return { ok: false, error: 'ya no está' };
     const op = String(d.op || '');
     if (op !== 'aceptar' && op !== 'no') throw new Error('operación desconocida');
