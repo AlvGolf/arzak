@@ -736,6 +736,60 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { leerHoja(); if (est.vista === 'platos') leerPlatos() } })
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {})
 
+  // Cold start: with a key, it is reading from the first paint («Leyendo la semana…», not «todavía no ha dejado
+  // ninguna semana» until the sheet answers); leerHoja() repaints when it does.
+  if (CLAVE && URL_HOJA) est.cargando = true
   pinta()
-  leerHoja()
+  entrada(leerHoja())
+
+  /**
+   * The opening (9 Dec, option B «La gota» with C's way out). The overlay is in index.html and its drawing is CSS;
+   * here, when it leaves: at max(1,6 s, the sheet's first answer), never after 2,5 s from the start, a tap at once.
+   * Leaving, the plate flies to the header logo (FLIP, Web Animations) while the app shows underneath; with the
+   * portada in front (no key, or not said who) or with «reduce motion», it fades without flying. Cold start only:
+   * the overlay is created once, by the HTML, and removed here.
+   */
+  function entrada(hojaLista) {
+    const ent = document.getElementById('entrada')
+    if (!ent) return
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const MINIMO = quieto ? 400 : 1600
+    const TOPE = 2500
+    const ahora = () => performance.now()
+    let hecho = false
+    const fuera = () => {
+      ent.classList.add('fuera')
+      setTimeout(() => ent.remove(), 300)
+    }
+    const sal = () => {
+      if (hecho) return
+      hecho = true
+      ent.classList.remove('espera')
+      const destino = document.querySelector('#app .cab .marca svg')
+      if (quieto || document.querySelector('#app .portada') || !destino || !ent.animate) return fuera()
+      const plato = ent.querySelector('svg')
+      const a = plato.getBoundingClientRect()
+      const b = destino.getBoundingClientRect()
+      if (!a.width || !b.width) return fuera()
+      const s = b.width / a.width
+      const dx = b.left + b.width / 2 - (a.left + a.width / 2)
+      const dy = b.top + b.height / 2 - (a.top + a.height / 2)
+      document.documentElement.classList.add('ent-volando')
+      ent.classList.add('vuela')
+      ent.style.pointerEvents = 'none'
+      ent.querySelector('.ent-nom').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' })
+      plato.animate([{ transform: 'none' }, { transform: `translate(${dx}px,${dy}px) scale(${s})` }], { duration: 480, easing: 'cubic-bezier(.65,0,.25,1)', fill: 'forwards' })
+      // Landing: the header logo fades in as the flown plate fades out (their drawings differ a little), then away.
+      setTimeout(() => {
+        document.documentElement.classList.remove('ent-volando')
+        plato.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' })
+        setTimeout(() => ent.remove(), 130)
+      }, 480)
+    }
+    ent.addEventListener('click', sal)
+    // Waiting for the sheet after the drawing: the two drops breathe.
+    if (!quieto) setTimeout(() => { if (!hecho) ent.classList.add('espera') }, Math.max(0, MINIMO - ahora()))
+    Promise.resolve(hojaLista).catch(() => {}).then(() => setTimeout(sal, Math.max(0, MINIMO - ahora())))
+    setTimeout(sal, Math.max(0, TOPE - ahora()))
+  }
 }

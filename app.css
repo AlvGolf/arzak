@@ -415,3 +415,33 @@ em.sin{font-style:normal;margin-left:8px;font:600 9.5px 'Chakra Petch',sans-seri
 .iv-pie{margin:14px 0 0;font:400 11px 'JetBrains Mono',monospace;color:var(--suave)}
 /* a box shorter than the phone (the app's own bars take room): the summary tightens so «Volver a ver» stays in sight */
 @container (max-height:700px){.iv-fin-in{padding:6px 22px 12px}.iv-fin-in>svg{display:none}.iv-fin-in li{padding:6px 0}.iv-otra{margin-top:12px;min-height:50px;padding:12px}.iv-pie{margin-top:10px}}
+
+/* The opening (9 Dec, option B «La gota» with C's way out; artifact «Arzak · entrada animada»): a gold drop falls,
+   its ripple opens the plate, the sauce is painted and splits off the two drops; then the plate flies to the header
+   logo (app.js, entrada()). Cold start only; a tap skips it. */
+.entrada{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:var(--fondo);transition:background-color .35s ease}
+.entrada.vuela{background-color:transparent}
+.entrada.fuera{opacity:0;transition:opacity .28s ease}
+.entrada svg{width:120px;height:120px;overflow:visible}
+.ent-nom{font:600 20px/1 'Chakra Petch',sans-serif;letter-spacing:.24em;color:var(--tinta);padding-left:.24em}
+.ent-nom span{display:inline-block;opacity:0;animation:ent-letra .3s ease-out forwards;animation-delay:calc(1.3s + var(--i)*.05s)}
+.entrada circle,.entrada path{transform-box:fill-box;transform-origin:center}
+.entrada .borde{transform-box:view-box;transform-origin:100px 100px;transform:rotate(-90deg);stroke-dasharray:1 1;stroke-dashoffset:0;animation:ent-onda .5s .45s cubic-bezier(.2,.8,.2,1) both}
+.entrada .salsa{stroke-dasharray:1 1;stroke-dashoffset:1;animation:ent-salsa .4s .85s cubic-bezier(.5,0,.2,1) both}
+.entrada .cae{opacity:0;animation:ent-caer .55s cubic-bezier(.5,0,.9,.5) forwards}
+.entrada .g1{opacity:0;animation:ent-sale1 .3s 1.2s cubic-bezier(.2,.8,.2,1) forwards}
+.entrada .g2{opacity:0;animation:ent-sale2 .34s 1.26s cubic-bezier(.2,.8,.2,1) forwards}
+.entrada.espera .g1,.entrada.espera .g2{opacity:1;animation:ent-respira 1.4s ease-in-out infinite alternate}
+@keyframes ent-caer{0%{opacity:1;transform:translateY(-150px)}70%{opacity:1;transform:translateY(0) scale(1,1)}85%{transform:scale(1.5,.5)}100%{opacity:0;transform:scale(2,.2)}}
+@keyframes ent-onda{0%{transform:rotate(-90deg) scale(.1);stroke-width:3;opacity:0}20%{opacity:1}100%{transform:rotate(-90deg) scale(1);stroke-width:11;opacity:1}}
+/* Hidden until it starts: an empty round-capped dash still shows its two ends as dots. */
+@keyframes ent-salsa{0%{stroke-dashoffset:1;opacity:0}1%{opacity:1}100%{stroke-dashoffset:0;opacity:1}}
+@keyframes ent-sale1{from{opacity:0;transform:translate(-17px,-14px) scale(.3)}to{opacity:1;transform:none}}
+@keyframes ent-sale2{from{opacity:0;transform:translate(-27px,-36px) scale(.3)}to{opacity:1;transform:none}}
+@keyframes ent-letra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes ent-respira{from{opacity:1}to{opacity:.35}}
+/* While the plate flies, the header logo waits hidden; it fades in as the plate lands. */
+html.ent-volando .cab .marca svg{opacity:0}
+.cab .marca svg{transition:opacity .12s ease}
+/* Reduce motion: the plate already drawn and still; it fades without flying. */
+@media(prefers-reduced-motion:reduce){.entrada .salsa{stroke-dashoffset:0}.entrada :is(.g1,.g2,.ent-nom span){opacity:1}.entrada .cae{display:none}.entrada .borde{opacity:1}}
