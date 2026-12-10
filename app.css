@@ -5,6 +5,8 @@
 html,body{margin:0;height:100%;background:var(--fondo);color:var(--tinta);font:16px/1.5 'Figtree',system-ui,sans-serif;overflow:hidden}
 ::selection{background:rgba(184,137,44,.25)}
 button{font:inherit;color:inherit;cursor:pointer}
+/* 10 Dec (review): the tap highlight is off, so a tapped button dims for an instant: the tap is seen to land. */
+button:active:not(:disabled){opacity:.62}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--oro);outline-offset:2px}
 .app{display:flex;flex-direction:column;height:100%;max-width:640px;margin:0 auto;position:relative}
 .cab{padding:calc(env(safe-area-inset-top) + 14px) 16px 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
@@ -96,7 +98,7 @@ textarea,input{font-family:inherit;font-size:16px;line-height:1.35;width:100%;bo
 .item .n{cursor:pointer;min-width:0}
 .item .q{font:400 12.5px 'JetBrains Mono',monospace;color:var(--suave);white-space:normal;max-width:9.5em;text-align:right;overflow-wrap:anywhere;border:0;border-bottom:1px dashed #c9d3cf;background:none;padding:6px 2px;min-height:36px}
 .item form.cant{display:flex;gap:4px;align-items:center}
-.item form.cant input{width:6.5em;padding:6px 8px;font:400 14px 'JetBrains Mono',monospace}
+.item form.cant input{width:6.5em;padding:6px 8px;font:400 16px 'JetBrains Mono',monospace}
 .item form.cant button{border:1px solid var(--tinta);background:var(--tinta);color:#fff;min-height:36px;padding:0 10px;font:600 12px 'Chakra Petch',sans-serif}
 /* the asterisk of a product shared by several dishes: its own target, gold; the name still strikes */
 .item .nn{display:flex;align-items:center;gap:2px;min-width:0}
@@ -106,7 +108,9 @@ textarea,input{font-family:inherit;font-size:16px;line-height:1.35;width:100%;bo
 .item .x{border:0;background:none;color:#9aa8a3;min-height:36px;font-size:20px;line-height:1}
 .item.hecho .n,.item.hecho .q{text-decoration:line-through;color:#9aa8a3}
 .item .por{display:block;font:400 10.5px 'JetBrains Mono',monospace;color:var(--azul)}
-.caja{width:24px;height:24px;padding:0;border:1.5px solid #b9c6c1;background:transparent;display:grid;place-items:center;transition:background .2s,border-color .2s}
+.caja{position:relative;width:24px;height:24px;padding:0;border:1.5px solid #b9c6c1;background:transparent;display:grid;place-items:center;transition:background .2s,border-color .2s}
+/* 10 Dec (review): the box looks the same, but its touch target is 44 px and covers the gap up to the name. */
+.caja::after{content:'';position:absolute;inset:-10px}
 .caja svg{width:15px;height:15px;opacity:0;transition:opacity .2s;stroke:var(--oro2)}
 .item.hecho .caja{background:var(--tinta);border-color:var(--tinta)}
 .item.hecho .caja svg{opacity:1}

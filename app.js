@@ -103,13 +103,23 @@
     }
   }
   let tAviso = null
-  function aviso(t) {
+  function aviso(t, ms = 2600) {
     let el = $('toast')
     if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el) }
     el.textContent = t
     el.classList.add('ver')
     clearTimeout(tAviso)
-    tAviso = setTimeout(() => el.classList.remove('ver'), 2600)
+    tAviso = setTimeout(() => el.classList.remove('ver'), ms)
+  }
+  // 10 Dec (review): a discard that wipes changes asks for a second tap within a few seconds, so a thumb cannot do it
+  // by mistake. true = go ahead; false = the button now asks.
+  function seguro(el) {
+    if (el.dataset.seguro === '1') return true
+    const antes = el.textContent
+    el.dataset.seguro = '1'
+    el.textContent = '¿Seguro? Toca otra vez'
+    setTimeout(() => { if (el.isConnected) { el.dataset.seguro = ''; el.textContent = antes } }, 3500)
+    return false
   }
 
   // ---------------------------------------------------------------- reading the week
@@ -466,7 +476,28 @@
     if (!est.yo || (nombres().length && !nombres().includes(est.yo))) return `<div class="portada">${LOGO}<h1>ARZAK</h1><p>El menú de la semana y la compra de casa. ¿Quién eres?</p><div class="chips">${nombres().length ? nombres().map((n) => `<button class="chip" data-a="yo" data-n="${esc(n)}">${esc(n)}</button>`).join('') : `<p>${est.error ? esc(est.error) : 'Leyendo…'}</p>`}</div></div>`
     return ''
   }
+  // 10 Dec (web-design-guidelines review, his «arregla esas 5 cosas»): every repaint rewrote the whole app, so a
+  // field being typed in lost its text and the keyboard closed when a reply arrived mid-typing. Its text, focus and
+  // caret are kept, except for the form just sent (its text was added on purpose and must stay gone).
+  const claveCampo = (el) => { const f = el.closest('form'); return `${f?.dataset.f || ''}|${f?.dataset.id || f?.dataset.sec || ''}|${el.name || el.id || el.getAttribute('placeholder') || ''}` }
+  let enviado = { clave: '', t: 0 }
+  document.addEventListener('submit', (e) => { const f = e.target; const c = f?.querySelector?.('input,textarea'); if (c) enviado = { clave: claveCampo(c), t: Date.now() } }, true)
+  function guardaCampo() {
+    const a = document.activeElement
+    if (!a || !$('app')?.contains(a) || !['INPUT', 'TEXTAREA'].includes(a.tagName) || a.type === 'file') return null
+    const clave = claveCampo(a)
+    if (clave === enviado.clave && Date.now() - enviado.t < 1500) return null
+    return { clave, valor: a.value, ini: a.selectionStart, fin: a.selectionEnd }
+  }
+  function devuelveCampo(g) {
+    if (!g) return
+    const el = [...$('app').querySelectorAll('input,textarea')].find((x) => claveCampo(x) === g.clave)
+    if (!el) return
+    el.value = g.valor
+    try { el.focus({ preventScroll: true }); el.setSelectionRange(g.ini ?? g.valor.length, g.fin ?? g.valor.length) } catch {}
+  }
   function pinta() {
+    const campo = guardaCampo()
     const p = portada()
     const s = est.datos?.semana
     const hojaK = est.hoja
@@ -492,6 +523,7 @@
         <div class="chips"><button class="chip si" data-a="envia">Apuntar el cambio</button><button class="chip" data-a="cierra">Cancelar</button></div></section>`
     montaInforme()
     if ($('cuerpo')) $('cuerpo').scrollTop = top
+    devuelveCampo(campo)
     if (s && est.vista === 'menu') arrastre()
   }
 
@@ -574,7 +606,7 @@
     }
     if (a === 'dia') { if (!est.editando) { est.hojaDia = +el.dataset.i; pinta() } return }
     if (a === 'cambiaSeguir') { est.cambio = null; return pinta() }
-    if (a === 'cambiaNo') { est.cambio = null; est.editando = false; est.orden = null; return pinta() }
+    if (a === 'cambiaNo') { if (!seguro(el)) return; est.cambio = null; est.editando = false; est.orden = null; return pinta() }
     if (a === 'cambiaSi') {
       const ms = movidas()
       est.cambio = null; est.editando = false; est.orden = null; pinta()
@@ -587,7 +619,7 @@
     if (a === 'verPend') { est.verPend = true; return pinta() }
     if (a === 'cierraPend') { est.verPend = false; return pinta() }
     if (a === 'quitaPend') { const p = pend(), id = el.dataset.id; if (el.dataset.t === 'cambio') delete p.cambios[id]; else if (el.dataset.t === 'resp') delete p.resp[id]; else p.notas.splice(+id, 1); guardaPend(); if (!nPend()) est.verPend = false; return pinta() }
-    if (a === 'vaciaPend') { est.pend = PEND0(est.pend.lunes); guardaPend(); est.verPend = false; pinta(); return aviso('Descartados: no se ha mandado nada a Arzak') }
+    if (a === 'vaciaPend') { if (!seguro(el)) return; est.pend = PEND0(est.pend.lunes); guardaPend(); est.verPend = false; pinta(); return aviso('Descartados: no se ha mandado nada a Arzak') }
     if (a === 'aprobar' && nPend()) return aviso('Hay cambios sin enviar: aplícalos o descártalos antes de aprobar')
     if (a === 'aprobar') { if (await enviar('aprobar')) aviso('Semana aprobada: la compra está lista'); return }
     if (a === 'tacha') { const x = c.find((y) => y.id === el.dataset.id); if (!x) return; x.tachado = !x.tachado; pinta(); return enviar('compra', { op: x.tachado ? 'tachar' : 'destachar', id: x.id }) }
@@ -647,7 +679,7 @@
     }
   }
   function deshacer(x) {
-    aviso(`Quitado: ${x.cosa}`)
+    aviso(`Quitado: ${x.cosa}`, 6000)
     const el = $('toast')
     const b = document.createElement('button')
     b.textContent = 'Deshacer'

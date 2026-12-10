@@ -306,6 +306,33 @@ try {
     assert.match(await texto('details.seccion[data-sec="Lácteos y huevos"]'), /Leche sin lactosa.*añadido por Ana/s)
     await foto('9-anadido')
   })
+  // 10 Dec (web-design-guidelines review, his «arregla esas 5 cosas»).
+  await paso('10 dic · lo que escribes sobrevive a un repintado; lo enviado no vuelve; casilla de 44 px; letra de 16; descartes con dos toques', async () => {
+    const sel = 'form[data-f="anadir"]:not([data-sec]) input'
+    await ev(`(() => { const i = document.querySelector('${sel}'); i.focus(); i.value = 'a medias'; i.setSelectionRange(2, 2); return 1 })()`)
+    await ev(`document.querySelector('.tab[data-v="compra"]').click(); 1`); await espera(400)
+    const tras = await ev(`(() => { const i = document.querySelector('${sel}'); return [i.value, document.activeElement === i, i.selectionStart] })()`)
+    assert.deepEqual(tras, ['a medias', true, 2], 'el texto, el foco y el cursor siguen tras repintar')
+    // A section's own field keeps its text in its own section, not in another one.
+    await ev(`document.querySelector('details.seccion[data-sec="Panadería"]').open = true; 1`); await espera(200)
+    await ev(`(() => { const i = document.querySelector('form[data-sec="Panadería"] input'); i.focus(); i.value = 'pan de'; return 1 })()`)
+    await ev(`document.querySelector('.tab[data-v="compra"]').click(); 1`); await espera(400)
+    assert.equal(await ev(`document.querySelector('form[data-sec="Panadería"] input').value`), 'pan de')
+    assert.equal(await ev(`document.querySelector('${sel}').value`), '', 'el de arriba, vacío')
+    // Sent: its text was added on purpose and stays gone.
+    await ev(`(() => { const f = document.querySelector('form[data-f="anadir"]:not([data-sec])'); const i = f.querySelector('input'); i.focus(); i.value = 'servilletas'; f.requestSubmit(); return 1 })()`); await espera(900)
+    assert.equal(await ev(`document.querySelector('${sel}').value`), '', 'lo enviado no se vuelve a escribir')
+    // The tick box: a touch 8 px to its left, or in the gap before the name, still lands on it.
+    const caja = await ev(`(() => { const c = document.querySelector('.item .caja'); const r = c.getBoundingClientRect(); const y = r.top + r.height / 2; const en = (x) => { const e = document.elementFromPoint(x, y); return e === c || c.contains(e) }; return [Math.round(r.width), en(r.left - 8), en(r.right + 6)] })()`)
+    assert.deepEqual(caja, [24, true, true], `la casilla se ve igual y su zona táctil es mayor (${JSON.stringify(caja)})`)
+    const css = fs.readFileSync(`${RAIZ}/app.css`, 'utf8')
+    assert.match(css, /\.item form\.cant input\{[^}]*font:400 16px/, 'el campo de cantidad a 16 px: el iPhone no hace zoom')
+    assert.match(css, /button:active:not\(:disabled\)\{opacity:\.62\}/, 'al tocar, el botón se nota')
+    const js = fs.readFileSync(`${RAIZ}/app.js`, 'utf8')
+    assert.match(js, /if \(a === 'vaciaPend'\) \{ if \(!seguro\(el\)\) return;/)
+    assert.match(js, /if \(a === 'cambiaNo'\) \{ if \(!seguro\(el\)\) return;/)
+    assert.match(js, /aviso\(`Quitado: \$\{x\.cosa\}`, 6000\)/, 'el deshacer de quitar dura seis segundos')
+  })
   // 5 Dec, a fault he found: several things dictated in one go went in as one thing in Otros.
   await paso('dictar varias cosas de golpe: cada una aparte, con su cantidad y en su sección', async () => {
     const antes = H.get({ clave: 'casa-123' }).compra.length
