@@ -103,6 +103,33 @@ try {
     for (const i of [1, 5, 6]) assert.equal(await ev(`[...document.querySelectorAll('.dia')[${i}].querySelectorAll('.cl span')].map(s => s.textContent).join(',')`), 'Comida,Cena', `día ${i}`)
     await foto('3-nevera')
   })
+  // Ronda 5, B «Hoy, en grande» (10 Dec, his pick): the menus lead. Today first, across and big; the days gone,
+  // faded; Arzak's note folded to two lines with «Leer todo». With today outside the week, the plain fridge.
+  await paso('ronda 5 B: hoy primero, a todo el ancho y en grande; lo pasado, apagado; la nota de Arzak plegada', async () => {
+    await ev(`document.getElementById('cuerpo').scrollTop = 0`)
+    const hoyI = await ev(`[...document.querySelectorAll('.dia')].findIndex((d) => d.classList.contains('hoy'))`)
+    if (hoyI >= 0) {
+      const r = await ev(`(() => {
+        const ds = [...document.querySelectorAll('.dia')], h = document.querySelector('.dia.hoy').getBoundingClientRect(), g = document.querySelector('.rejilla'), cs = getComputedStyle(g), gw = g.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+        return { primero: ds.every((d) => d.classList.contains('hoy') || d.getBoundingClientRect().top > h.top + 1), ancho: h.width / gw, plato: parseFloat(getComputedStyle(document.querySelector('.dia.hoy .cn, .dia.hoy .cl')).fontSize), otro: parseFloat(getComputedStyle(document.querySelector('.dia:not(.hoy) .cn, .dia:not(.hoy) .cl')).fontSize), apagados: ds.slice(0, ${hoyI}).every((d) => Number(getComputedStyle(d).opacity) < 0.7), vivos: ds.slice(${hoyI}).every((d) => Number(getComputedStyle(d).opacity) === 1) }
+      })()`)
+      assert.ok(r.primero, 'hoy va primero')
+      assert.ok(r.ancho > 0.98, `hoy a todo el ancho (${r.ancho.toFixed(2)})`)
+      assert.ok(r.plato >= 22 && r.plato > r.otro + 5, `el plato de hoy, grande (${r.plato} frente a ${r.otro})`)
+      assert.ok(r.apagados && r.vivos, 'lo pasado, apagado; hoy y lo que viene, no')
+    } else console.log('  (hoy no está en esta semana: la nevera normal)')
+    const plegada = await ev(`(() => { const p = document.querySelector('.resumen'), lh = parseFloat(getComputedStyle(p).lineHeight); return { alto: p.clientHeight, lh, boton: document.querySelector('.leer')?.textContent } })()`)
+    assert.ok(plegada.alto < plegada.lh * 2 + 24, `la nota, en dos líneas (${plegada.alto} px)`)
+    assert.equal(plegada.boton, 'Leer todo')
+    assert.equal(await ev(`document.querySelector('.editar-barra .ayuda')`), null, 'sin la ayuda fuera de «Cambiar cenas»')
+    await foto('3d-menu-hoy')
+    await toca('.leer')
+    // Open, the whole note shows (on a wide iPad it may only gain a line).
+    assert.ok(await ev(`(() => { const p = document.querySelector('.resumen'); return p.scrollHeight <= p.clientHeight + 1 && p.clientHeight > ${plegada.alto} })()`), 'con «Leer todo» se lee entera')
+    assert.equal(await texto('.leer'), 'Plegar')
+    await toca('.leer')
+    assert.equal(await texto('.leer'), 'Leer todo')
+  })
   // 5 Dec: with the hold-to-lift gesture the page froze whenever a finger paused while scrolling. His idea: the cards
   // move only in «Cambiar cenas» mode. Out of it, a swipe or a still finger moves nothing; in it, a card follows the
   // finger at once, the swaps stay on screen, and «Hecho» asks once and sends them together.
@@ -124,6 +151,9 @@ try {
     await toca('[data-a="editar"]')
     assert.equal(await ev(`document.querySelector('[data-a="editar"]').textContent`), 'Hecho')
     assert.equal(await ev(`getComputedStyle(document.querySelector('.dia')).touchAction`), 'none')
+    // Ronda 5 B: in this mode the week goes back to its order and nothing is faded (dragging needs it as it is).
+    assert.ok(await ev(`(() => { const ds = [...document.querySelectorAll('.dia')]; return ds.every((d, i) => i === 0 || d.getBoundingClientRect().top >= ds[i - 1].getBoundingClientRect().top - 1) && ds.every((d) => Number(getComputedStyle(d).opacity) === 1) && !ds.some((d) => getComputedStyle(d).gridColumnStart === '1' && getComputedStyle(d).gridColumnEnd === '-1') })()`), 'en «Cambiar cenas», la semana en su orden y sin apagar')
+    assert.ok(await ev(`!!document.querySelector('.editar-barra .ayuda')`), 'en «Cambiar cenas», la ayuda de arrastrar')
     const cena = (i) => ev(`document.querySelectorAll('.dia')[${i}].querySelector('.cn, .cl:last-of-type')?.textContent`)
     const [c2, c3] = [await cena(2), await cena(3)]
     const [x1, y1] = await centro('.dia', 2), [x2, y2] = await centro('.dia', 3)

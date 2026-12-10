@@ -162,6 +162,31 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
 .rejilla.editando .dia{touch-action:none;border-style:dashed;border-color:var(--oro);cursor:grab}
 .dia.movida{background:#fffaf0}
 .dia.movida .et{color:var(--oro)}
+/* Ronda 5, B «Hoy, en grande» (10 Dec, his pick): the menus are what matters on this screen. Arzak's note folds to
+   two lines (its bottom padding is a border of the same grey, so no third line peeks out) with «Leer todo» beside a
+   smaller «Cambiar cenas»; the dishes grow; today's card goes first, across, with its dish big; the days already
+   gone fade. In «Cambiar cenas» everything goes back to its order (dragging needs the week as it is). With today
+   outside the week, the plain fridge. */
+.resumen{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:0;padding-bottom:0;border-bottom:10px solid #f3f6f4}
+.resumen.abierto{display:block}
+.editar-barra{margin:0 0 6px}
+.leer{border:0;background:none;padding:0;min-height:44px;font:600 11px 'Chakra Petch',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--oro)}
+.editar{margin-left:auto}
+.editar:not(.si){min-height:36px;font-size:11px;padding:0 12px;border-color:var(--linea)}
+.dia{padding:13px 13px 11px;min-height:0}
+.dia .num{font-size:28px}
+.dia svg.mini{width:34px;height:34px}
+.dia .cn{font:600 17px/1.22 'Fraunces',serif;margin-top:8px}
+.dia .cl{font:600 15px/1.22 'Fraunces',serif;margin-top:8px}
+.rejilla:not(.editando) .dia.hoy{grid-column:1/-1;order:-1;padding:20px 20px 18px;background:#fffaf0;border-color:var(--oro);box-shadow:0 10px 24px rgba(19,36,31,.08)}
+.rejilla:not(.editando) .dia.hoy::before,.rejilla:not(.editando) .dia.hoy::after{width:16px;height:16px;border-width:2px}
+.rejilla:not(.editando) .dia.hoy .nd::before{content:'Hoy · ';color:var(--tinta)}
+.rejilla:not(.editando) .dia.hoy .nd{font-size:12.5px}
+.rejilla:not(.editando) .dia.hoy .num{font-size:44px}
+.rejilla:not(.editando) .dia.hoy svg.mini{width:58px;height:58px}
+.rejilla:not(.editando) .dia.hoy .cn{font:700 27px/1.15 'Fraunces',serif;margin-top:12px}
+.rejilla:not(.editando) .dia.hoy .cl{font:700 23px/1.15 'Fraunces',serif;margin-top:12px}
+.rejilla:not(.editando) .dia:has(~ .dia.hoy){opacity:.6}
 /* The iPad (5 Dec, his ask), upright and on its side: wider, more days per row, the questions side by side when
    there is room; the shopping keeps a comfortable reading width. The phone layout above stays as it is. */
 @media (min-width:700px){

@@ -146,8 +146,10 @@
     const apuntado = (d) => p.cambios[clave(d.f, 'cena')] || p.cambios[clave(d.f, 'comida')]
     // In «Cambiar cenas» mode the dinners move between the cards here, and go to Arzak together on «Hecho».
     const orden = est.editando ? est.orden : ds.map((_, i) => i)
-    return `${s.resumen ? `<p class="resumen">${esc(s.resumen)}</p>` : ''}
-      <div class="editar-barra"><p class="ayuda">${est.editando ? 'Arrastra una ficha sobre otra para cambiar sus cenas. Al terminar, pulsa Hecho.' : 'Toca un día para ver sus recetas.'}</p><button class="editar${est.editando ? ' si' : ''}" data-a="editar" aria-pressed="${est.editando}">${est.editando ? 'Hecho' : 'Cambiar cenas'}</button></div>
+    // Ronda 5, B «Hoy, en grande» (10 Dec): the menus lead. Arzak's note folds to two lines with «Leer todo»; the help
+    // line only explains dragging in «Cambiar cenas»; today's card goes first and big (app.css).
+    return `${s.resumen ? `<p class="resumen${est.resumenAbierto ? ' abierto' : ''}">${esc(s.resumen)}</p>` : ''}
+      <div class="editar-barra">${est.editando ? '<p class="ayuda">Arrastra una ficha sobre otra para cambiar sus cenas. Al terminar, pulsa Hecho.</p>' : s.resumen ? `<button class="leer" data-a="leer" aria-expanded="${!!est.resumenAbierto}">${est.resumenAbierto ? 'Plegar' : 'Leer todo'}</button>` : ''}<button class="editar${est.editando ? ' si' : ''}" data-a="editar" aria-pressed="${est.editando}">${est.editando ? 'Hecho' : 'Cambiar cenas'}</button></div>
       <div class="rejilla${est.editando ? ' editando' : ''}" id="puerta">${ds.map((d, i) => { const cena = ds[orden[i]].cena, dd = { ...d, cena }, movida = orden[i] !== i; return `<button class="dia${d.f === hoy() ? ' hoy' : ''}${movida ? ' movida' : ''}${apuntado(d) || cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? ' pedido' : ''}" data-a="dia" data-i="${i}" aria-label="${esc(cap(nombreDia(d.f)))}: ${esc(txt(cena))}">
         <div class="cd"><div><div class="nd">${esc(nombreDia(d.f))}</div><div class="num">${fecha(d.f).getUTCDate()}</div></div>${mini(dd, i)}</div>
         ${deCuatro(d) /* weekends and holidays at home, the four of you: lunch and dinner; school days, only dinner (5 Dec) */
@@ -563,6 +565,7 @@
     if (a === 'envia') { const v = ($('cambio')?.value || '').trim(); if (!v) return aviso('Escribe qué cambiarías'); pend().cambios[est.hoja] = v.slice(0, 300); guardaPend(); est.hoja = null; pinta(); return aviso('Apuntado. Cuando tengas todos, pulsa «Aplicar cambios»') }
     // Marked at once (the sheet takes seconds to answer: with no mark, it looked as if nothing happened, 5 Dec).
     if (a === 'resp') { pend().resp[+el.dataset.i] = el.dataset.r; guardaPend(); pinta(); return aviso(`Apuntado: ${el.dataset.r}. Va a Arzak al pulsar «Aplicar cambios»`) }
+    if (a === 'leer') { est.resumenAbierto = !est.resumenAbierto; return pinta() }
     // «Cambiar cenas»: on, the cards can be dragged; «Hecho» with nothing moved just leaves; with moves, asks once.
     if (a === 'editar') {
       if (!est.editando) { est.editando = true; est.orden = dias().map((_, i) => i); return pinta() }
