@@ -414,7 +414,11 @@ try {
     await toca('[data-a="vista"][data-v="menu"]'); await espera(500)
     await toca('.dia', 1); await espera(500)
     await ev(`document.querySelector('.dia-abierto.ver').scrollTop = 9999; 1`); await espera(300)
-    assert.ok(await ev(`document.querySelector('.dia-abierto.ver').scrollTop`) > 300, 'el día se ha desplazado')
+    // At the end of what it can scroll (10 Dec: on the upright iPad a day scrolls less than 300 px, so the old «> 300»
+    // failed and took the next five steps with it; the app was fine).
+    const s = await ev(`(() => { const e = document.querySelector('.dia-abierto.ver'); return { top: e.scrollTop, max: e.scrollHeight - e.clientHeight } })()`)
+    console.log(`     el día: baja ${Math.round(s.top)} de ${Math.round(s.max)} px`)
+    assert.ok(s.max > 0 && s.top >= s.max - 2, `el día se ha desplazado hasta el final (${Math.round(s.top)} de ${Math.round(s.max)})`)
     const d = await ev(`(() => { const b = document.querySelector('.dia-abierto.ver .cerrar'); const r = b.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { w: Math.round(r.width), top: Math.round(r.top), suya: b === h || b.contains(h) } })()`)
     assert.ok(d.w >= 44 && d.top >= 0 && d.top < 140 && d.suya, `la X del día, a la vista al bajar (${JSON.stringify(d)})`)
     await foto('4b-dia-x-al-bajar')
