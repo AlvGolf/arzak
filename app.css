@@ -11,7 +11,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .app{display:flex;flex-direction:column;height:100%;max-width:640px;margin:0 auto;position:relative}
 .cab{padding:calc(env(safe-area-inset-top) + 14px) 16px 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
 .marca{font:600 20px/1 'Chakra Petch',sans-serif;letter-spacing:.24em;display:flex;align-items:center;gap:8px}
-.marca svg{width:24px;height:24px}
+/* 11 Dec (his ask): without the hour in the line below, the logo grows (24 → 36 px). */
+.marca{gap:10px}
+.marca svg{width:36px;height:36px;flex:none}
 .sem{font:400 11px 'JetBrains Mono',monospace;color:var(--suave);margin-top:4px}
 .yo{display:inline-flex;gap:2px;margin-top:6px;padding:2px;background:#eef2f0}
 .yo button{border:0;background:none;padding:5px 11px;min-height:30px;font:500 12px 'Chakra Petch',sans-serif;letter-spacing:.06em;color:var(--suave)}
@@ -173,6 +175,10 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
    outside the week, the plain fridge. */
 .resumen{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:0;padding-bottom:0;border-bottom:10px solid #f3f6f4}
 .resumen.abierto{display:block}
+/* 11 Dec (his ask): the note of the week sits after the menus, before the questions, with «Leer todo» under it. */
+.nota-semana{margin:6px 0 4px}
+.nota-semana .resumen{margin-top:0}
+.nota-semana .leer{margin:0 16px}
 .editar-barra{margin:0 0 6px}
 .leer{border:0;background:none;padding:0;min-height:44px;font:600 11px 'Chakra Petch',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--oro)}
 .editar{margin-left:auto}
@@ -196,7 +202,7 @@ details.seccion summary small{font:400 11px 'JetBrains Mono',monospace;color:var
 @media (min-width:700px){
   .app{max-width:1120px}
   .rejilla{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:8px 24px 10px}
-  .resumen,.editar-barra{margin-left:24px;margin-right:24px}
+  .resumen,.editar-barra,.nota-semana .leer{margin-left:24px;margin-right:24px}
   .editar-barra{padding:0}
   .preguntas{padding:0 8px}
   .aprobar,.avisar{max-width:560px;margin-left:auto;margin-right:auto}

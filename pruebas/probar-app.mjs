@@ -122,6 +122,10 @@ try {
     assert.ok(plegada.alto < plegada.lh * 2 + 24, `la nota, en dos líneas (${plegada.alto} px)`)
     assert.equal(plegada.boton, 'Leer todo')
     assert.equal(await ev(`document.querySelector('.editar-barra .ayuda')`), null, 'sin la ayuda fuera de «Cambiar cenas»')
+    // 11 Dec (his ask): the note after the menus and before the questions; no hour in the header; the logo at 36 px.
+    assert.ok(await ev(`(() => { const n = document.querySelector('.nota-semana'), r = document.querySelector('.rejilla'), q = document.querySelector('.preguntas'); return !!n && r.compareDocumentPosition(n) === Node.DOCUMENT_POSITION_FOLLOWING && n.compareDocumentPosition(q) === Node.DOCUMENT_POSITION_FOLLOWING })()`), 'la nota de la semana, entre los menús y las preguntas')
+    assert.ok(!/al día/.test(await texto('.cab .sem')), 'sin la hora en la cabecera')
+    assert.equal(await ev(`document.querySelector('.cab .marca svg').getBoundingClientRect().width`), 36, 'el logo, a 36 px')
     await foto('3d-menu-hoy')
     await toca('.leer')
     // Open, the whole note shows (on a wide iPad it may only gain a line).
