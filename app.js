@@ -131,6 +131,12 @@
     return a.getUTCMonth() === b.getUTCMonth() ? `Semana del ${a.getUTCDate()} al ${b.getUTCDate()} de ${MESES[b.getUTCMonth()]}` : `Semana del ${a.getUTCDate()} de ${MESES[a.getUTCMonth()]} al ${b.getUTCDate()} de ${MESES[b.getUTCMonth()]}`
   }
   const dias = () => { const s = est.datos?.semana; return s ? Object.keys(s.dias || {}).sort().map((f) => ({ f, ...s.dias[f], fest: (s.festivos || []).includes(f) })) : [] }
+  /** 11 Dec (his ask): from Friday's new week until Sunday, the days left of this week stay in sight, only to read. */
+  const quedan = () => {
+    const a = est.datos?.anterior, s = est.datos?.semana, h = hoy()
+    if (!a || !s || !(a.lunes < s.lunes)) return []
+    return Object.keys(a.dias || {}).sort().filter((f) => f >= h && f < s.lunes).map((f) => ({ f, ...a.dias[f], fest: (a.festivos || []).includes(f) }))
+  }
   const txt = (c) => (!c ? 'Sin plan' : c.fuera ? `Fuera${c.evento ? ': ' + c.evento : ''}` : c.congelado ? 'De congelados' : (c.platos || []).map((p) => p.nombre).join(' y ') || 'Sin plan')
   const principal = (c) => (c && c.platos ? c.platos.find((p) => COLOR[p.tipo] && !['crema', 'ensalada'].includes(p.tipo)) || c.platos[0] : null)
   const colorDia = (d) => { const p = principal(d.cena && d.cena.platos ? d.cena : d.comida); return p ? COLOR[p.tipo] || '#8aa0b0' : '#8aa0b0' }
@@ -160,7 +166,12 @@
     // line only explains dragging in «Cambiar cenas»; today's card goes first and big (app.css).
     // 11 Dec (his ask): Arzak's note of the week goes after the week's menus, before the questions; the menus open.
     const nota = s.resumen ? `<div class="nota-semana"><p class="resumen${est.resumenAbierto ? ' abierto' : ''}">${esc(s.resumen)}</p><button class="leer" data-a="leer" aria-expanded="${!!est.resumenAbierto}">${est.resumenAbierto ? 'Plegar' : 'Leer todo'}</button></div>` : ''
-    return `<div class="editar-barra">${est.editando ? '<p class="ayuda">Arrastra una ficha sobre otra para cambiar sus cenas. Al terminar, pulsa Hecho.</p>' : ''}<button class="editar${est.editando ? ' si' : ''}" data-a="editar" aria-pressed="${est.editando}">${est.editando ? 'Hecho' : 'Cambiar cenas'}</button></div>
+    const q = quedan()
+    const resto = q.length ? `<h3 class="tramo">Lo que queda de esta semana</h3><div class="rejilla quedan">${q.map((d, i) => `<button class="dia${d.f === hoy() ? ' hoy' : ''}" data-a="diaAnt" data-i="${i}" aria-label="${esc(cap(nombreDia(d.f)))}: ${esc(txt(d.cena))}">
+        <div class="cd"><div><div class="nd">${esc(nombreDia(d.f))}</div><div class="num">${fecha(d.f).getUTCDate()}</div></div>${mini(d, i)}</div>
+        ${deCuatro(d) ? `${d.fest ? '<div class="et">festivo</div>' : ''}<div class="cl"><span>Comida</span>${esc(txt(d.comida))}</div><div class="cl"><span>Cena</span>${esc(txt(d.cena))}</div>` : `<div class="cn">${esc(txt(d.cena))}</div>`}</button>`).join('')}</div>
+      <h3 class="tramo">La semana que viene · ${esc(tituloSemana(s.lunes).replace(/^Semana /, ''))}</h3>` : ''
+    return `${resto}<div class="editar-barra">${est.editando ? '<p class="ayuda">Arrastra una ficha sobre otra para cambiar sus cenas. Al terminar, pulsa Hecho.</p>' : ''}<button class="editar${est.editando ? ' si' : ''}" data-a="editar" aria-pressed="${est.editando}">${est.editando ? 'Hecho' : 'Cambiar cenas'}</button></div>
       <div class="rejilla${est.editando ? ' editando' : ''}" id="puerta">${ds.map((d, i) => { const cena = ds[orden[i]].cena, dd = { ...d, cena }, movida = orden[i] !== i; return `<button class="dia${d.f === hoy() ? ' hoy' : ''}${movida ? ' movida' : ''}${apuntado(d) || cambios[clave(d.f, 'cena')] || cambios[clave(d.f, 'comida')] ? ' pedido' : ''}" data-a="dia" data-i="${i}" aria-label="${esc(cap(nombreDia(d.f)))}: ${esc(txt(cena))}">
         <div class="cd"><div><div class="nd">${esc(nombreDia(d.f))}</div><div class="num">${fecha(d.f).getUTCDate()}</div></div>${mini(dd, i)}</div>
         ${deCuatro(d) /* weekends and holidays at home, the four of you: lunch and dinner; school days, only dinner (5 Dec) */
@@ -174,13 +185,13 @@
       ${puedeAvisar() ? (est.avisos ? '<p class="ayuda avisos-si">Avisos activados en este móvil: te llega uno cuando Arzak cambia el menú.</p>' : '<button class="avisar" data-a="avisos">Avisarme cuando Arzak cambie el menú</button>') : ''}`
   }
   function diaAbierto(i) {
-    const d = dias()[i], cambios = (est.datos.estado || {}).cambios || {}, p = pend()
+    const ant = !!est.hojaAnt, d = ant ? quedan()[i] : dias()[i], cambios = ant ? {} : (est.datos.estado || {}).cambios || {}, p = ant ? { cambios: {} } : pend()
     if (!d) return ''
     return `<button class="cerrar flota" data-a="cierraDia" aria-label="Cerrar">×</button><div class="hd">${mini(d, i).replace('class="mini"', '')}<div><small>${d.fest ? 'Festivo · coméis los cuatro' : findeDe(d.f) ? 'Fin de semana' : 'Día de cole'}</small><h2>${esc(cap(nombreDia(d.f)))} ${fecha(d.f).getUTCDate()}</h2></div></div>
       ${['comida', 'cena'].map((cual) => { const c = d[cual], k = clave(d.f, cual); return `<div class="comida"><span class="t">${cual === 'comida' ? 'Comida' : 'Cena'} · ${esc(quien(d, cual))}</span>
         ${!c || !c.platos ? `<div class="plato"><h3>${esc(txt(c))}</h3><div class="meta">${c && c.fuera ? 'en el calendario · no se cocina' : esc(c && c.nota ? c.nota : '')}</div></div>` : c.platos.map((p) => `<div class="plato"><h3>${esc(p.nombre)}</h3><div class="meta">${esc([p.tipo && p.tipo !== 'otro' ? p.tipo : '', p.receta && p.receta.minutos ? p.receta.minutos + ' min' : ''].filter(Boolean).join(' · '))}</div>${p.receta && (p.receta.ingredientes || []).length ? `<div class="rec"><h4>Ingredientes</h4><ul>${p.receta.ingredientes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><h4>Pasos</h4><ol>${(p.receta.pasos || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}</div>`).join('')}
         ${c && c.nota && c.platos ? `<p class="nota">${esc(c.nota)}</p>` : ''}${p.cambios[k] ? `<p class="pedido apuntado">Apuntado, sin enviar: «${esc(p.cambios[k])}»</p>` : cambios[k] ? `<p class="pedido">Pedido a Arzak: «${esc(cambios[k])}»</p>` : ''}
-        <button class="lnk" data-a="hoja" data-k="${k}">${p.cambios[k] ? 'Cambiar lo apuntado' : cambios[k] ? 'Cambiar lo pedido' : 'Pedir un cambio'}</button></div>` }).join('')}`
+        ${ant ? '' : `<button class="lnk" data-a="hoja" data-k="${k}">${p.cambios[k] ? 'Cambiar lo apuntado' : cambios[k] ? 'Cambiar lo pedido' : 'Pedir un cambio'}</button>`}</div>` }).join('')}`
   }
 
   // ---------------------------------------------------------------- the shopping
@@ -606,7 +617,8 @@
       if (!movidas().length) { est.editando = false; est.orden = null; return pinta() }
       est.cambio = true; return pinta()
     }
-    if (a === 'dia') { if (!est.editando) { est.hojaDia = +el.dataset.i; pinta() } return }
+    if (a === 'dia') { if (!est.editando) { est.hojaDia = +el.dataset.i; est.hojaAnt = false; pinta() } return }
+    if (a === 'diaAnt') { if (!est.editando) { est.hojaDia = +el.dataset.i; est.hojaAnt = true; pinta() } return }
     if (a === 'cambiaSeguir') { est.cambio = null; return pinta() }
     if (a === 'cambiaNo') { if (!seguro(el)) return; est.cambio = null; est.editando = false; est.orden = null; return pinta() }
     if (a === 'cambiaSi') {

@@ -241,5 +241,23 @@ check('lo que no vale se rechaza en palabras: acción, cambio sin texto, pregunt
   assert.ok(!/[<>]/.test(t.compra.at(-1).cosa))
 })
 
+check('la semana que se va queda como «anterior»; rehacer la misma no la toca (11 dic)', () => {
+  const a = cargar()
+  a.post({ clave: 'pc-456', accion: 'semana', semana: SEMANA, compra: COMPRA })
+  assert.equal(a.get({ clave: 'casa-123' }).anterior, null, 'la primera semana no deja anterior')
+  const L2 = '2026-12-14'
+  const S2 = { ...SEMANA, lunes: L2, dias: { [L2]: { cena: { platos: [{ nombre: 'Lentejas' }] } } } }
+  a.post({ clave: 'pc-456', accion: 'semana', semana: S2, compra: COMPRA })
+  let t = a.get({ clave: 'casa-123' })
+  assert.equal(t.semana.lunes, L2)
+  assert.equal(t.anterior.lunes, L)
+  assert.equal(t.anterior.dias[L].cena.platos[0].nombre, 'Merluza')
+  a.post({ clave: 'pc-456', accion: 'semana', semana: { ...S2, resumen: 'rehecha' }, compra: COMPRA })
+  t = a.get({ clave: 'casa-123' })
+  assert.equal(t.anterior.lunes, L, 'rehacer la nueva no pisa la anterior')
+  a.post({ clave: 'pc-456', accion: 'semana', semana: SEMANA, compra: COMPRA })
+  assert.equal(a.get({ clave: 'casa-123' }).anterior.lunes, L, 'volver a una semana más vieja no la guarda como anterior')
+})
+
 console.log(`\n${ok} ok, ${mal.length} mal`)
 if (mal.length) process.exit(1)

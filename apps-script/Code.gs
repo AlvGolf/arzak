@@ -97,7 +97,7 @@ function quien_(clave) {
 
 /** Todo lo que necesita la app: la semana, la compra, el estado y su versión. */
 function todo_() {
-  return { ok: true, version: leer_('version', 0), nombres: nombres_(), diario: limpio_(props_().getProperty('DIARIO'), 20), semana: leer_('semana', null), compra: leer_('compra', []), estado: leer_('estado', {}) };
+  return { ok: true, version: leer_('version', 0), nombres: nombres_(), diario: limpio_(props_().getProperty('DIARIO'), 20), semana: leer_('semana', null), anterior: leer_('anterior', null), compra: leer_('compra', []), estado: leer_('estado', {}) };
 }
 
 function doGet(e) {
@@ -176,6 +176,8 @@ function actuar_(q, d) {
     const compra = (d.compra || []).slice(0, 150).map(cosa_).filter((x) => x.cosa);
     compra.forEach((x) => { if (tachadas[(x.cosa + '|' + x.cantidad).toLowerCase()]) x.tachado = true; });
     const suyas = vieja.filter((x) => x.de === 'casa' && !x.quitado);
+    // 11 dic (su petición): la semana que se va se guarda aparte, para ver lo que queda de ella hasta el domingo.
+    if (antes && !misma && String(antes.lunes) < String(s.lunes)) escribir_('anterior', antes);
     escribir_('semana', s);
     escribir_('compra', compra.concat(suyas));
     const estado = misma ? leer_('estado', {}) : {};
