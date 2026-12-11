@@ -475,8 +475,9 @@ em.sin{font-style:normal;margin-left:8px;font:600 9.5px 'Chakra Petch',sans-seri
 @keyframes ent-sale2{from{opacity:0;transform:translate(-27px,-36px) scale(.3)}to{opacity:1;transform:none}}
 @keyframes ent-letra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes ent-respira{from{opacity:1}to{opacity:.35}}
-/* While the plate flies, the header logo waits hidden; it fades in as the plate lands. */
+/* While the plate flies, the header logo waits hidden; it shows as the plate lands (the plate's fade covers it).
+   11 Dec: no opacity transition on the logo: on his iPhone it stayed blurred and half-faded after the landing
+   (WebKit kept it in a low-resolution layer). After landing, app.js also swaps in a fresh logo. */
 html.ent-volando .cab .marca svg{opacity:0}
-.cab .marca svg{transition:opacity .12s ease}
 /* Reduce motion: the plate already drawn and still; it fades without flying. */
 @media(prefers-reduced-motion:reduce){.entrada .salsa{stroke-dashoffset:0}.entrada :is(.g1,.g2,.ent-nom span){opacity:1}.entrada .cae{display:none}.entrada .borde{opacity:1}}

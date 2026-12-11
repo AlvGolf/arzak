@@ -820,7 +820,8 @@
       setTimeout(() => {
         document.documentElement.classList.remove('ent-volando')
         plato.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' })
-        setTimeout(() => ent.remove(), 130)
+        // 11 Dec: on his iPhone the logo stayed blurred after the landing; a fresh one replaces it, with no history.
+        setTimeout(() => { ent.remove(); const m = document.querySelector('#app .cab .marca svg'); if (m) m.outerHTML = LOGO }, 130)
       }, 480)
     }
     ent.addEventListener('click', sal)

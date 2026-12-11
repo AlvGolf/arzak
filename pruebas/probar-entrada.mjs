@@ -101,6 +101,8 @@ try {
       assert.equal(await ev(`document.getElementById('entrada')`), null, 'la capa se quedó en la página')
       assert.equal(await ev(`document.documentElement.classList.contains('ent-volando')`), false)
       assert.equal(await ev(`getComputedStyle(document.querySelector('.cab .marca svg')).opacity`), '1', 'el logo de la cabecera no volvió')
+      // 11 Dec (his iPhone: the logo blurred and half-faded after landing): no transition on it, and no animation left.
+      assert.equal(await ev(`(() => { const s = document.querySelector('.cab .marca svg'), c = getComputedStyle(s); return c.transitionProperty === 'all' && parseFloat(c.transitionDuration) === 0 && s.getAnimations().length === 0 })()`), true, 'el logo sin transición ni animaciones colgadas')
       if (ms === 4000) {
         // At the cap the sheet has not answered: the app shows it is reading, as today; then the answer arrives.
         assert.match(t.texto, /Leyendo la semana/)
